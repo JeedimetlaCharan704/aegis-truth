@@ -24,10 +24,10 @@ function refreshLlmBadge() {
   const badge = document.getElementById('llm-mode-badge');
   if (key) {
     badge.textContent = `Mode: Live ${prov.toUpperCase()} Swarm`;
-    badge.className = 'px-2.5 py-1 rounded-lg text-xs mono bg-emerald-500/15 border border-emerald-500/40 text-emerald-300';
+    badge.className = 'px-2.5 py-1 rounded-md text-[11px] mono bg-emerald-50 border border-emerald-200 text-emerald-800';
   } else {
     badge.textContent = 'Mode: Forensics + ML Engine';
-    badge.className = 'px-2.5 py-1 rounded-lg text-xs mono bg-slate-900 border border-slate-700 text-slate-300';
+    badge.className = 'px-2.5 py-1 rounded-md text-[11px] mono bg-slate-100 border border-slate-200 text-slate-600';
   }
 }
 
@@ -72,7 +72,7 @@ document.getElementById('connect-wallet-btn').onclick = async () => {
     try {
       await window.ethereum.request({
         method: 'wallet_switchEthereumChain',
-        params: [{ chainId: '0x14a34' }] // 84532 Base Sepolia
+        params: [{ chainId: '0x14a34' }]
       });
     } catch (_) {}
   } catch (err) {
@@ -126,7 +126,6 @@ function computeCanvasELA(imgElement) {
   ctxOrig.drawImage(imgElement, 0, 0, w, h);
   const origData = ctxOrig.getImageData(0, 0, w, h);
 
-  // Re-encode at JPEG quality 0.85 into a secondary image
   const recompressedUrl = origCanvas.toDataURL('image/jpeg', 0.85);
   const tempImg = new Image();
   tempImg.onload = () => {
@@ -145,7 +144,6 @@ function computeCanvasELA(imgElement) {
       sumDiff += avg;
       diffs.push(avg);
 
-      // Amplify 16x for visual heatmap visibility
       outData.data[i] = Math.min(255, dr * 18);
       outData.data[i + 1] = Math.min(255, dg * 10);
       outData.data[i + 2] = Math.min(255, db * 20);
@@ -167,7 +165,7 @@ function computeCanvasELA(imgElement) {
       currentMediaHash = window.ethers.keccak256(window.ethers.toUtf8Bytes(recompressedUrl.slice(0, 2048)));
     }
     document.getElementById('ela-stats-bar').innerHTML =
-      `ELA Mean Residual: <span class="text-cyan-300">${currentImageStats.elaMean}</span> | Pixel Variance: <span class="text-amber-300">${currentImageStats.elaVariance}</span> | Visual Tamper Risk: <span class="${tamperScore >= 55 ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold'}">${tamperScore}/100</span>`;
+      `Mean Residual: <span class="text-indigo-700 font-semibold">${currentImageStats.elaMean}</span> · Variance: <span class="text-amber-700 font-semibold">${currentImageStats.elaVariance}</span> · Visual Risk: <span class="${tamperScore >= 55 ? 'text-rose-700 font-bold' : 'text-emerald-700 font-bold'}">${tamperScore}/100</span>`;
   };
   tempImg.src = recompressedUrl;
 }
@@ -185,25 +183,22 @@ document.getElementById('ela-file-input').addEventListener('change', (e) => {
 });
 
 window.generateSampleTamperedImage = () => {
-  // Creates a JPEG compressed background and splices high-frequency sharp tampered text/object on top
   const c = document.createElement('canvas');
   c.width = 400; c.height = 220;
   const ctx = c.getContext('2d');
   const grad = ctx.createLinearGradient(0, 0, 400, 220);
-  grad.addColorStop(0, '#1e293b');
+  grad.addColorStop(0, '#334155');
   grad.addColorStop(1, '#0f172a');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 400, 220);
-  ctx.fillStyle = '#334155';
+  ctx.fillStyle = '#475569';
   ctx.fillRect(25, 30, 160, 140);
 
-  // Compress base layer heavily first
   const lowQ = c.toDataURL('image/jpeg', 0.35);
   const baseImg = new Image();
   baseImg.onload = () => {
     ctx.drawImage(baseImg, 0, 0);
-    // Splice crisp forged overlay (causes localized ELA mismatch)
-    ctx.fillStyle = '#ef4444';
+    ctx.fillStyle = '#e11d48';
     ctx.fillRect(215, 55, 155, 95);
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 18px monospace';
@@ -241,12 +236,12 @@ async function runForensics() {
     const badge = document.getElementById('verdict-badge');
     badge.textContent = data.verdictBadge;
     badge.className = score >= 75
-      ? 'text-lg font-extrabold text-emerald-400 mt-0.5'
+      ? 'text-xl font-bold text-emerald-700 mt-0.5'
       : score >= 45
-        ? 'text-lg font-extrabold text-amber-300 mt-0.5'
-        : 'text-lg font-extrabold text-rose-400 mt-0.5';
+        ? 'text-xl font-bold text-amber-700 mt-0.5'
+        : 'text-xl font-bold text-rose-700 mt-0.5';
 
-    document.getElementById('auth-score-display').innerHTML = `${score}<span class="text-sm text-slate-400">/100</span>`;
+    document.getElementById('auth-score-display').innerHTML = `${score}<span class="text-sm font-normal text-slate-400">/100</span>`;
     document.getElementById('prov-status-text').textContent = data.provenanceStatus;
     document.getElementById('prov-hash-text').textContent = data.contentHash;
 
@@ -257,20 +252,22 @@ async function runForensics() {
     document.getElementById('m-grounding').textContent = `${data.metrics.groundingScore}/100`;
     document.getElementById('m-anomaly').textContent = data.metrics.isolationForestAnomaly;
 
-    // XAI highlight
-    let highlighted = `${headline ? `<strong>${escapeHtml(headline)}</strong><br/><br/>` : ''}${escapeHtml(text)}`;
+    let highlighted = `${headline ? `<strong class="text-slate-950">${escapeHtml(headline)}</strong><br/><br/>` : ''}${escapeHtml(text)}`;
     for (const tok of data.metrics.flaggedTokens) {
       const safeTok = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       highlighted = highlighted.replace(new RegExp(`(${safeTok})`, 'gi'), '<span class="xai-highlight">$1</span>');
     }
     document.getElementById('xai-body-preview').innerHTML = highlighted;
 
-    // Agent trace
     document.getElementById('agent-trace-list').innerHTML = data.agentTrace.map(a => {
-      const color = a.status === 'PASS' ? 'border-emerald-500/30 text-emerald-300' : a.status === 'WARN' ? 'border-amber-500/30 text-amber-300' : 'border-rose-500/30 text-rose-300';
-      return `<div class="p-2.5 rounded-lg bg-slate-950 border ${color}">
-        <div class="flex justify-between font-bold mono"><span>${a.agent}</span><span>[${a.status}]</span></div>
-        <div class="text-slate-300 mt-1">${escapeHtml(a.finding)}</div>
+      const boxCls = a.status === 'PASS'
+        ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+        : a.status === 'WARN'
+          ? 'bg-amber-50/70 border-amber-200 text-amber-900'
+          : 'bg-rose-50/70 border-rose-200 text-rose-900';
+      return `<div class="p-3 rounded-lg border ${boxCls}">
+        <div class="flex justify-between font-semibold mono text-[11px]"><span>${a.agent}</span><span>${a.status}</span></div>
+        <div class="text-slate-700 mt-1 leading-relaxed">${escapeHtml(a.finding)}</div>
       </div>`;
     }).join('');
 
@@ -285,7 +282,7 @@ async function runForensics() {
   } catch (err) {
     alert(err.message);
   } finally {
-    btn.textContent = 'Run Multi-Modal Forensic Swarm';
+    btn.textContent = 'Run Forensic Analysis';
     btn.disabled = false;
   }
 }
@@ -318,7 +315,7 @@ document.getElementById('run-redteam-btn').onclick = async () => {
   } catch (err) {
     alert(err.message);
   } finally {
-    btn.textContent = 'Synthesize Attack';
+    btn.textContent = 'Synthesize';
     btn.disabled = false;
   }
 };
@@ -337,17 +334,17 @@ async function loadProvenanceLedger() {
   const data = await resp.json();
   const list = document.getElementById('provenance-ledger-list');
   list.innerHTML = data.records.map(r => `
-    <div class="rounded-xl p-3.5 bg-slate-950 border border-slate-800 space-y-2">
+    <div class="rounded-xl p-4 bg-slate-50 border border-slate-200 space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="text-xs font-bold mono text-emerald-400">${r.id} • ${escapeHtml(r.publisherName)}</span>
-        <span class="px-2 py-0.5 rounded text-[10px] mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">${r.modality}</span>
+        <span class="text-xs font-semibold mono text-emerald-800">${r.id} · ${escapeHtml(r.publisherName)}</span>
+        <span class="px-2 py-0.5 rounded text-[10px] mono bg-indigo-50 text-indigo-800 border border-indigo-200">${r.modality}</span>
       </div>
-      <div class="text-sm font-bold text-white">${escapeHtml(r.headline)}</div>
-      <div class="text-[11px] mono text-slate-400 break-all">Hash: ${r.contentHash}</div>
-      <div class="text-[11px] mono text-indigo-300 break-all">Tx: ${r.txHash}</div>
+      <div class="text-sm font-semibold text-slate-950 font-editorial">${escapeHtml(r.headline)}</div>
+      <div class="text-[11px] mono text-slate-500 break-all">Hash: ${r.contentHash}</div>
+      <div class="text-[11px] mono text-indigo-700 break-all">Tx: ${r.txHash}</div>
       <div class="flex gap-2 pt-1">
-        <button onclick='verifyFromLedger(${JSON.stringify(r.headline)}, ${JSON.stringify(r.body)})' class="px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/25">Verify Exact Match</button>
-        <button onclick='tamperFromLedger(${JSON.stringify(r.headline)}, ${JSON.stringify(r.body)})' class="px-2.5 py-1 rounded bg-rose-500/15 text-rose-300 text-xs font-semibold hover:bg-rose-500/25">Simulate 1-Word Tamper</button>
+        <button onclick='verifyFromLedger(${JSON.stringify(r.headline)}, ${JSON.stringify(r.body)})' class="px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-medium hover:bg-emerald-100">Verify Exact Match</button>
+        <button onclick='tamperFromLedger(${JSON.stringify(r.headline)}, ${JSON.stringify(r.body)})' class="px-2.5 py-1 rounded-md bg-rose-50 text-rose-800 border border-rose-200 text-xs font-medium hover:bg-rose-100">Simulate 1-Word Tamper</button>
       </div>
     </div>
   `).join('');
@@ -427,35 +424,32 @@ window.runOlap = async (op, modality = 'ALL', technique = 'ALL') => {
   const tbody = document.querySelector('#olap-table tbody');
   if (rows.length > 0) {
     const cols = Object.keys(rows[0]);
-    thead.innerHTML = `<tr>${cols.map(c => `<th class="p-2">${c}</th>`).join('')}</tr>`;
-    tbody.innerHTML = rows.map(r => `<tr>${cols.map(c => `<td class="p-2 text-slate-300 mono">${escapeHtml(String(r[c]))}</td>`).join('')}</tr>`).join('');
+    thead.innerHTML = `<tr>${cols.map(c => `<th class="p-2.5">${c}</th>`).join('')}</tr>`;
+    tbody.innerHTML = rows.map(r => `<tr>${cols.map(c => `<td class="p-2.5 text-slate-700 mono">${escapeHtml(String(r[c]))}</td>`).join('')}</tr>`).join('');
   }
 
-  // Render FP-Growth rules
   document.getElementById('fpgrowth-tbody').innerHTML = data.miningMetrics.fpGrowthRules.map(rule => `
     <tr>
-      <td class="p-2 text-cyan-300">${escapeHtml(rule.antecedent)}</td>
-      <td class="p-2 text-rose-300 font-semibold">${escapeHtml(rule.consequent)}</td>
-      <td class="p-2 mono">${rule.support}</td>
-      <td class="p-2 mono">${rule.confidence}</td>
-      <td class="p-2 mono text-emerald-400 font-bold">${rule.lift}x</td>
+      <td class="p-2.5 text-indigo-800 font-medium">${escapeHtml(rule.antecedent)}</td>
+      <td class="p-2.5 text-rose-700 font-semibold">${escapeHtml(rule.consequent)}</td>
+      <td class="p-2.5 mono text-slate-600">${rule.support}</td>
+      <td class="p-2.5 mono text-slate-600">${rule.confidence}</td>
+      <td class="p-2.5 mono text-emerald-700 font-bold">${rule.lift}x</td>
     </tr>
   `).join('');
 
-  // Render SCD Type 2 history
   document.getElementById('scd2-tbody').innerHTML = data.scdType2History.map(s => `
     <tr>
-      <td class="p-2 mono text-slate-400">${s.pub_sk}</td>
-      <td class="p-2 text-white font-semibold">${escapeHtml(s.name)}</td>
-      <td class="p-2 mono ${s.tier.includes('FLAGGED') || s.tier.includes('BOT') ? 'text-rose-400' : 'text-emerald-300'}">${s.tier}</td>
-      <td class="p-2 mono">${s.trust_score}</td>
-      <td class="p-2 mono">${s.valid_from}</td>
-      <td class="p-2 mono">${s.valid_to}</td>
-      <td class="p-2 mono">${s.is_current ? '✅ CURRENT' : '⛔ CLOSED'}</td>
+      <td class="p-2.5 mono text-slate-500">${s.pub_sk}</td>
+      <td class="p-2.5 text-slate-900 font-semibold">${escapeHtml(s.name)}</td>
+      <td class="p-2.5 mono ${s.tier.includes('FLAGGED') || s.tier.includes('BOT') ? 'text-rose-700 font-semibold' : 'text-emerald-700 font-semibold'}">${s.tier}</td>
+      <td class="p-2.5 mono text-slate-700">${s.trust_score}</td>
+      <td class="p-2.5 mono text-slate-600">${s.valid_from}</td>
+      <td class="p-2.5 mono text-slate-600">${s.valid_to}</td>
+      <td class="p-2.5 mono">${s.is_current ? '<span class="text-emerald-700 font-semibold">CURRENT</span>' : '<span class="text-slate-400">CLOSED</span>'}</td>
     </tr>
   `).join('');
 
-  // Render K-Means Chart
   const clusters = data.miningMetrics.kmeans.clusters;
   const ctx = document.getElementById('kmeans-chart').getContext('2d');
   if (kmeansChartInstance) kmeansChartInstance.destroy();
@@ -464,16 +458,16 @@ window.runOlap = async (op, modality = 'ALL', technique = 'ALL') => {
     data: {
       labels: clusters.map(c => c.name.split(':')[1].trim()),
       datasets: [
-        { label: 'Avg Risk Score', data: clusters.map(c => c.avgRisk), backgroundColor: ['#10b981', '#a855f7', '#f59e0b', '#f43f5e'] },
-        { label: 'Avg Sensationalism', data: clusters.map(c => c.avgSensational), backgroundColor: 'rgba(34, 211, 238, 0.45)' }
+        { label: 'Avg Risk Score', data: clusters.map(c => c.avgRisk), backgroundColor: ['#059669', '#7c3aed', '#d97706', '#e11d48'] },
+        { label: 'Avg Sensationalism', data: clusters.map(c => c.avgSensational), backgroundColor: 'rgba(55, 48, 163, 0.25)' }
       ]
     },
     options: {
       responsive: true,
-      plugins: { legend: { labels: { color: '#cbd5e1' } } },
+      plugins: { legend: { labels: { color: '#334155' } } },
       scales: {
-        x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } },
-        y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } }
+        x: { ticks: { color: '#475569' }, grid: { color: 'rgba(148,163,184,0.15)' } },
+        y: { ticks: { color: '#475569' }, grid: { color: 'rgba(148,163,184,0.15)' } }
       }
     }
   });
@@ -483,6 +477,5 @@ function escapeHtml(str) {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-// Initial boot
 refreshLlmBadge();
 loadPreset('verified');

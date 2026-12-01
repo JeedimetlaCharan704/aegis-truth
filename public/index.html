@@ -3,211 +3,215 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AegisTruth // Autonomous Multi-Modal Misinformation Forensics & On-Chain Provenance</title>
+  <title>AegisTruth — Misinformation Forensics & On-Chain Provenance</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css" />
 </head>
-<body class="min-h-screen flex flex-col">
-  <!-- Top Command Bar -->
-  <header class="border-b border-slate-800/80 bg-slate-950/85 backdrop-blur sticky top-0 z-40">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-indigo-600/30 border border-cyan-400/40 flex items-center justify-center text-cyan-300 font-bold text-lg mono">
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+  <!-- Minimal Top Navigation Header -->
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-40">
+    <div class="w-full max-w-[1460px] mx-auto px-5 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-9 h-9 rounded-lg bg-indigo-950 text-white flex items-center justify-center font-bold text-sm tracking-tight mono">
           AT
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-lg md:text-xl font-extrabold tracking-tight text-white">AegisTruth</h1>
-            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 mono">BASE SEPOLIA • 84532</span>
+          <div class="flex items-center gap-2.5">
+            <h1 class="text-xl font-semibold tracking-tight text-slate-950 font-editorial">AegisTruth</h1>
+            <span class="px-2 py-0.5 text-[10px] font-medium rounded-full bg-slate-100 text-slate-600 border border-slate-200 mono">Base Sepolia · 84532</span>
           </div>
-          <p class="text-xs text-slate-400">Autonomous Multi-Modal Misinformation Forensics &amp; On-Chain Media Provenance Protocol</p>
+          <p class="text-xs text-slate-500">Multi-Modal Misinformation Forensics &amp; Cryptographic Media Provenance</p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <span id="llm-mode-badge" class="px-2.5 py-1 rounded-lg text-xs mono bg-slate-900 border border-slate-700 text-slate-300">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span id="llm-mode-badge" class="px-2.5 py-1 rounded-md text-[11px] mono bg-slate-100 border border-slate-200 text-slate-600">
           Mode: Forensics + ML Engine
         </span>
-        <button id="open-api-modal-btn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition">
-          Grok / Groq API Key
+        <button id="open-api-modal-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 transition">
+          LLM API Key
         </button>
-        <button id="connect-wallet-btn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <button id="connect-wallet-btn" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-950 hover:bg-indigo-900 text-white transition flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
           <span id="wallet-btn-label">Connect Wallet</span>
         </button>
       </div>
     </div>
 
-    <!-- Navigation Tabs -->
-    <div class="max-w-7xl mx-auto px-4 pb-2.5 flex flex-wrap gap-2">
-      <button data-tab="forensics" class="tab-btn active px-3.5 py-1.5 rounded-lg text-xs md:text-sm font-semibold border border-slate-800 text-slate-300 transition">
-        1. Multi-Modal Forensics
+    <!-- Clean Horizontal Widescreen Tabs -->
+    <div class="w-full max-w-[1460px] mx-auto px-5 sm:px-8 flex flex-wrap gap-1 border-t border-slate-100">
+      <button data-tab="forensics" class="tab-btn active px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-md">
+        Multi-Modal Forensics
       </button>
-      <button data-tab="redteam" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs md:text-sm font-semibold border border-slate-800 text-slate-300 transition">
-        2. Fake News Generative Lab
+      <button data-tab="redteam" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-md">
+        Generative Threat Lab
       </button>
-      <button data-tab="provenance" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs md:text-sm font-semibold border border-slate-800 text-slate-300 transition">
-        3. Blockchain Provenance Ledger
+      <button data-tab="provenance" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-md">
+        On-Chain Provenance Ledger
       </button>
-      <button data-tab="dwdm" class="tab-btn px-3.5 py-1.5 rounded-lg text-xs md:text-sm font-semibold border border-slate-800 text-slate-300 transition">
-        4. DWDM OLAP &amp; Data Mining
+      <button data-tab="dwdm" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-md">
+        DWDM OLAP &amp; Data Mining
       </button>
     </div>
   </header>
 
-  <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+  <!-- Wide Fluid Workspace Container -->
+  <main class="w-full max-w-[1460px] mx-auto px-5 sm:px-8 py-6 flex-1 space-y-6">
 
     <!-- TAB 1: MULTI-MODAL FORENSICS -->
-    <section id="tab-forensics" class="tab-panel space-y-6">
-      <!-- Quick Presets -->
-      <div class="cyber-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+    <section id="tab-forensics" class="tab-panel space-y-5">
+      <!-- Benchmark Scenario Strip -->
+      <div class="surface-card rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-sm font-bold text-cyan-300 uppercase tracking-wider">Quick Forensic Benchmark Scenarios</h2>
-          <p class="text-xs text-slate-400">Test verified on-chain news, subtle post-publication tampering, LLM style-mimicry, or sensational clickbait.</p>
+          <h2 class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Benchmark Scenarios</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Load a sample case or inspect custom news text and imagery.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button onclick="loadPreset('verified')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30">
+          <button onclick="loadPreset('verified')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition">
             Verified On-Chain Article
           </button>
-          <button onclick="loadPreset('tampered')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30">
+          <button onclick="loadPreset('tampered')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
             1-Sentence Tamper Attack
           </button>
-          <button onclick="loadPreset('llm')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30">
+          <button onclick="loadPreset('llm')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 transition">
             LLM Style-Mimicry Fake
           </button>
-          <button onclick="loadPreset('clickbait')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30">
+          <button onclick="loadPreset('clickbait')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition">
             Sensational Clickbait
           </button>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Widescreen Asymmetric 12-Col Layout (5 cols input / 7 cols forensic output) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <!-- Left Input Column -->
-        <div class="lg:col-span-6 space-y-4">
-          <div class="cyber-card rounded-xl p-5 space-y-4">
-            <h3 class="text-base font-bold text-white flex items-center justify-between">
-              <span>Text &amp; Cross-Modal Input</span>
-              <span class="text-xs mono text-slate-400">keccak256 + Stylometry</span>
-            </h3>
-            <div>
-              <label class="block text-xs font-semibold text-slate-300 mb-1">News Headline</label>
-              <input id="forensics-headline" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400" placeholder="Enter article headline..." />
+        <div class="lg:col-span-5 space-y-5 min-w-0">
+          <div class="surface-card rounded-xl p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 class="text-sm font-semibold text-slate-900">Content Inspection Input</h3>
+              <span class="text-[11px] mono text-slate-400">keccak256 · stylometry</span>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-300 mb-1">Article Body / Claim Text</label>
-              <textarea id="forensics-body" rows="6" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400" placeholder="Paste full news text or social post..."></textarea>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">Headline</label>
+              <input id="forensics-headline" type="text" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10" placeholder="Enter article headline..." />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-300 mb-1">Attached Media Caption (Optional Cross-Modal Check)</label>
-              <input id="forensics-caption" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400" placeholder="e.g., Photo of coastal storm flood from 2019 archive..." />
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">Article Body / Claim Text</label>
+              <textarea id="forensics-body" rows="5" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 leading-relaxed focus:bg-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10" placeholder="Paste full news text or social post..."></textarea>
             </div>
-            <button id="run-forensics-btn" class="w-full py-2.5 rounded-lg bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-slate-950 font-bold text-sm transition shadow-lg shadow-cyan-500/20">
-              Run Multi-Modal Forensic Swarm
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1.5">Attached Image Caption <span class="text-slate-400 font-normal">(Optional Cross-Modal Check)</span></label>
+              <input id="forensics-caption" type="text" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-indigo-500" placeholder="e.g., Coastal storm flooding photo from 2019 archive..." />
+            </div>
+            <button id="run-forensics-btn" class="w-full py-2.5 rounded-lg bg-indigo-950 hover:bg-indigo-900 text-white font-semibold text-sm transition shadow-sm">
+              Run Forensic Analysis
             </button>
           </div>
 
-          <!-- Real Canvas ELA Visual Forensics -->
-          <div class="cyber-card rounded-xl p-5 space-y-3">
+          <!-- Canvas ELA Visual Forensics -->
+          <div class="surface-card rounded-xl p-5 space-y-3.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="text-base font-bold text-white">Visual Forensics: Error Level Analysis (ELA)</h3>
-                <p class="text-xs text-slate-400">Re-compresses image via HTML5 Canvas &amp; amplifies pixel error residuals (15x) to expose splicing.</p>
+                <h3 class="text-sm font-semibold text-slate-900">Visual Error Level Analysis (ELA)</h3>
+                <p class="text-xs text-slate-500">Detects JPEG pixel splicing via 15× compression residual heatmaps.</p>
               </div>
-              <button onclick="generateSampleTamperedImage()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30">
-                Load Tampered Test Image
+              <button onclick="generateSampleTamperedImage()" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+                Load Tampered Sample
               </button>
             </div>
-            <input id="ela-file-input" type="file" accept="image/*" class="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-cyan-300 hover:file:bg-slate-700" />
-            <div class="grid grid-cols-2 gap-3 pt-1">
-              <div class="bg-slate-950 rounded-lg p-2 border border-slate-800">
-                <div class="text-[11px] mono text-slate-400 mb-1">Original Image</div>
-                <canvas id="ela-orig-canvas" class="w-full h-36 object-contain rounded bg-slate-900"></canvas>
+            <input id="ela-file-input" type="file" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-200 file:text-xs file:font-medium file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100" />
+            <div class="grid grid-cols-2 gap-3">
+              <div class="bg-slate-50 rounded-lg p-2 border border-slate-200">
+                <div class="text-[11px] mono text-slate-500 mb-1">Original Image</div>
+                <canvas id="ela-orig-canvas" class="w-full h-32 object-contain rounded bg-slate-900"></canvas>
               </div>
-              <div class="bg-slate-950 rounded-lg p-2 border border-slate-800">
-                <div class="text-[11px] mono text-rose-300 mb-1">ELA Tamper Heatmap (15x)</div>
-                <canvas id="ela-diff-canvas" class="w-full h-36 object-contain rounded bg-slate-900"></canvas>
+              <div class="bg-slate-50 rounded-lg p-2 border border-slate-200">
+                <div class="text-[11px] mono text-rose-700 mb-1">ELA Residual Map</div>
+                <canvas id="ela-diff-canvas" class="w-full h-32 object-contain rounded bg-slate-900"></canvas>
               </div>
             </div>
-            <div id="ela-stats-bar" class="text-xs mono text-slate-300 bg-slate-950/80 border border-slate-800 rounded-lg px-3 py-2">
-              Upload an image or click "Load Tampered Test Image" to compute pixel-level ELA score.
+            <div id="ela-stats-bar" class="text-xs mono text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+              Upload an image or click "Load Tampered Sample" to inspect pixel residuals.
             </div>
           </div>
         </div>
 
-        <!-- Right Results Column -->
-        <div class="lg:col-span-6 space-y-4">
-          <div class="cyber-card rounded-xl p-5 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <!-- Right Forensic Verdict Column -->
+        <div class="lg:col-span-7 space-y-5 min-w-0">
+          <div class="surface-card rounded-xl p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
-                <div class="text-xs uppercase tracking-wider text-slate-400">Forensic Verdict</div>
-                <div id="verdict-badge" class="text-lg font-extrabold text-cyan-300 mt-0.5">Ready for Analysis</div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Forensic Verdict</div>
+                <div id="verdict-badge" class="text-xl font-bold text-slate-900 mt-0.5">Ready for Analysis</div>
               </div>
               <div class="text-right">
-                <div class="text-xs text-slate-400">Authenticity Score</div>
-                <div id="auth-score-display" class="text-3xl font-black mono text-white">--<span class="text-sm text-slate-400">/100</span></div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Authenticity Score</div>
+                <div id="auth-score-display" class="text-3xl font-bold mono text-slate-950">--<span class="text-sm font-normal text-slate-400">/100</span></div>
               </div>
             </div>
 
-            <!-- Provenance Status -->
-            <div id="provenance-status-box" class="rounded-lg p-3 bg-slate-950 border border-slate-800 text-xs space-y-1">
-              <div class="font-semibold text-slate-300">On-Chain Provenance Check: <span id="prov-status-text" class="mono text-cyan-300">Pending</span></div>
-              <div class="text-slate-400 mono break-all">keccak256: <span id="prov-hash-text">--</span></div>
+            <!-- Provenance Fingerprint -->
+            <div id="provenance-status-box" class="rounded-lg p-3.5 bg-slate-50 border border-slate-200 text-xs space-y-1">
+              <div class="font-medium text-slate-700">On-Chain Provenance: <span id="prov-status-text" class="mono font-semibold text-indigo-800">Pending</span></div>
+              <div class="text-slate-500 mono break-all">keccak256: <span id="prov-hash-text">--</span></div>
             </div>
 
-            <!-- Telemetry Grid -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5">
-                <div class="text-[11px] text-slate-400">LLM Probability</div>
-                <div id="m-llm" class="text-base font-bold mono text-white">--%</div>
+            <!-- 6-Metric Strip -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                <div class="text-[10px] font-medium text-slate-500 uppercase">LLM Prob.</div>
+                <div id="m-llm" class="text-sm font-bold mono text-slate-900 mt-0.5">--%</div>
               </div>
-              <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5">
-                <div class="text-[11px] text-slate-400">Sensationalism</div>
-                <div id="m-sensational" class="text-base font-bold mono text-white">--/100</div>
+              <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                <div class="text-[10px] font-medium text-slate-500 uppercase">Sensational</div>
+                <div id="m-sensational" class="text-sm font-bold mono text-slate-900 mt-0.5">--/100</div>
               </div>
-              <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5">
-                <div class="text-[11px] text-slate-400">Burstiness (CV)</div>
-                <div id="m-burstiness" class="text-base font-bold mono text-white">--</div>
+              <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                <div class="text-[10px] font-medium text-slate-500 uppercase">Burstiness</div>
+                <div id="m-burstiness" class="text-sm font-bold mono text-slate-900 mt-0.5">--</div>
               </div>
-              <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5">
-                <div class="text-[11px] text-slate-400">Shannon Entropy</div>
-                <div id="m-entropy" class="text-base font-bold mono text-white">--</div>
+              <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                <div class="text-[10px] font-medium text-slate-500 uppercase">Entropy</div>
+                <div id="m-entropy" class="text-sm font-bold mono text-slate-900 mt-0.5">--</div>
               </div>
-              <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5">
-                <div class="text-[11px] text-slate-400">Source Grounding</div>
-                <div id="m-grounding" class="text-base font-bold mono text-white">--/100</div>
+              <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                <div class="text-[10px] font-medium text-slate-500 uppercase">Grounding</div>
+                <div id="m-grounding" class="text-sm font-bold mono text-slate-900 mt-0.5">--/100</div>
               </div>
-              <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-2.5">
-                <div class="text-[11px] text-slate-400">IsoForest Anomaly</div>
-                <div id="m-anomaly" class="text-base font-bold mono text-white">--</div>
+              <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+                <div class="text-[10px] font-medium text-slate-500 uppercase">IsoForest</div>
+                <div id="m-anomaly" class="text-sm font-bold mono text-slate-900 mt-0.5">--</div>
               </div>
             </div>
 
-            <!-- Explainable AI Highlighting -->
+            <!-- Explainable AI Preview -->
             <div>
-              <div class="text-xs font-semibold text-slate-300 mb-1">Explainable AI (XAI) Trigger Inspection</div>
-              <div id="xai-body-preview" class="bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs leading-relaxed text-slate-300 min-h-[70px]">
+              <div class="text-xs font-semibold text-slate-700 mb-1.5">Explainable AI (XAI) Trigger Inspection</div>
+              <div id="xai-body-preview" class="bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm leading-relaxed text-slate-700 font-editorial min-h-[84px]">
                 Detected sensational keywords, ALL-CAPS hooks, and LLM structural markers will be highlighted here.
               </div>
             </div>
 
             <!-- Multi-Agent Trace -->
             <div>
-              <div class="text-xs font-semibold text-slate-300 mb-1.5">Autonomous 4-Agent Swarm Execution Trace</div>
-              <div id="agent-trace-list" class="space-y-2 text-xs">
-                <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-400">
+              <div class="text-xs font-semibold text-slate-700 mb-2">Autonomous 4-Agent Verification Trace</div>
+              <div id="agent-trace-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-500 sm:col-span-2">
                   Run forensic inspection to view agent-by-agent reasoning.
                 </div>
               </div>
             </div>
 
-            <!-- Live LLM Output -->
-            <div id="llm-swarm-box" class="hidden rounded-lg p-3 bg-indigo-950/40 border border-indigo-500/30 text-xs space-y-1">
-              <div class="font-bold text-indigo-300" id="llm-swarm-header">Live Grok / Groq Swarm Output</div>
-              <pre id="llm-swarm-content" class="whitespace-pre-wrap mono text-slate-200 text-[11px]"></pre>
+            <!-- Live LLM Swarm Output -->
+            <div id="llm-swarm-box" class="hidden rounded-lg p-4 bg-indigo-50/70 border border-indigo-200 text-xs space-y-1.5">
+              <div class="font-semibold text-indigo-950" id="llm-swarm-header">Live Grok / Groq Swarm Output</div>
+              <pre id="llm-swarm-content" class="whitespace-pre-wrap mono text-slate-800 text-[11px]"></pre>
             </div>
           </div>
         </div>
@@ -215,186 +219,184 @@
     </section>
 
     <!-- TAB 2: RED-TEAM GENERATIVE TECHNIQUES LAB -->
-    <section id="tab-redteam" class="tab-panel hidden space-y-6">
-      <div class="cyber-card rounded-xl p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <section id="tab-redteam" class="tab-panel hidden space-y-5">
+      <div class="surface-card rounded-xl p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
           <div>
-            <h2 class="text-base font-bold text-white">Red-Team Fake News Generative Techniques Lab</h2>
-            <p class="text-xs text-slate-400">Live academic demonstration of the generative techniques analyzed in our project abstract, benchmarked directly against AegisTruth defense.</p>
+            <h2 class="text-base font-semibold text-slate-900">Fake News Generative Techniques Simulator</h2>
+            <p class="text-xs text-slate-500">Demonstrates how modern Generative AI and framing attacks operate, benchmarked directly against AegisTruth forensics.</p>
           </div>
-          <span class="px-2.5 py-1 rounded text-[11px] mono bg-amber-500/15 text-amber-300 border border-amber-500/30">EDUCATIONAL SIMULATION ONLY</span>
+          <span class="px-2.5 py-1 rounded-md text-[11px] mono bg-amber-50 text-amber-800 border border-amber-200">ACADEMIC BENCHMARK ONLY</span>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Generative Attack Technique</label>
-            <select id="redteam-technique" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+          <div class="md:col-span-4">
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">Generative Technique</label>
+            <select id="redteam-technique" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900">
               <option value="llm_style_mimicry">1. LLM Authoritative Style-Mimicry</option>
               <option value="sensational_clickbait">2. Sensational Clickbait &amp; Emotional Framing</option>
               <option value="entity_tampering">3. Subtle Fact &amp; Entity Tampering</option>
               <option value="out_of_context_caption">4. Out-of-Context Multimodal Recaptioning</option>
             </select>
           </div>
+          <div class="md:col-span-6">
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">Benchmark Topic</label>
+            <input id="redteam-topic" type="text" value="Digital Banking Regulations" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900" />
+          </div>
           <div class="md:col-span-2">
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Target Topic (Harmless Academic Benchmark)</label>
-            <div class="flex gap-2">
-              <input id="redteam-topic" type="text" value="Digital Banking Regulations" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
-              <button id="run-redteam-btn" class="px-4 py-2 rounded-lg bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold text-sm transition">
-                Synthesize Attack
-              </button>
-            </div>
+            <button id="run-redteam-btn" class="w-full px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm transition">
+              Synthesize
+            </button>
           </div>
         </div>
 
-        <div id="redteam-output-box" class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div id="redteam-output-box" class="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span id="rt-tech-label" class="text-xs font-bold mono text-rose-300">Select a technique and click "Synthesize Attack"</span>
-            <button id="send-to-forensics-btn" class="hidden px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs">
-              Send to Blue-Team Forensics Verifier →
+            <span id="rt-tech-label" class="text-xs font-semibold mono text-rose-700">Select a technique and click "Synthesize"</span>
+            <button id="send-to-forensics-btn" class="hidden px-3.5 py-1.5 rounded-lg bg-indigo-950 hover:bg-indigo-900 text-white font-semibold text-xs transition">
+              Send to Forensics Verifier →
             </button>
           </div>
-          <div id="rt-description" class="text-xs text-slate-400"></div>
-          <div id="rt-headline" class="text-base font-bold text-white"></div>
-          <div id="rt-body" class="text-sm text-slate-300 leading-relaxed"></div>
-          <div id="rt-hash" class="text-[11px] mono text-slate-500 break-all"></div>
+          <div id="rt-description" class="text-xs text-slate-500"></div>
+          <div id="rt-headline" class="text-lg font-semibold text-slate-950 font-editorial"></div>
+          <div id="rt-body" class="text-sm text-slate-700 leading-relaxed"></div>
+          <div id="rt-hash" class="text-[11px] mono text-slate-400 break-all"></div>
         </div>
       </div>
 
-      <!-- Taxonomy Reference Cards -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="cyber-card rounded-xl p-4 space-y-1.5">
-          <div class="text-xs font-bold text-cyan-300 mono">TECHNIQUE 01</div>
-          <h4 class="font-bold text-sm text-white">LLM Style-Mimicry</h4>
-          <p class="text-xs text-slate-400">Replaces spelling errors with polished journalistic prose and uniform sentence lengths (low burstiness).</p>
+        <div class="surface-card rounded-xl p-4 space-y-1.5">
+          <div class="text-[11px] font-semibold text-indigo-700 mono">01 · LLM STYLE-MIMICRY</div>
+          <h4 class="font-semibold text-sm text-slate-900">Authoritative Fluency</h4>
+          <p class="text-xs text-slate-500 leading-relaxed">Eliminates typos and produces uniform sentence cadence (low burstiness) mimicking newsroom tone.</p>
         </div>
-        <div class="cyber-card rounded-xl p-4 space-y-1.5">
-          <div class="text-xs font-bold text-purple-300 mono">TECHNIQUE 02</div>
-          <h4 class="font-bold text-sm text-white">Emotional Framing</h4>
-          <p class="text-xs text-slate-400">Exploits human psychology using urgency, fear, and outrage keywords to trigger algorithmic amplification.</p>
+        <div class="surface-card rounded-xl p-4 space-y-1.5">
+          <div class="text-[11px] font-semibold text-purple-700 mono">02 · EMOTIONAL FRAMING</div>
+          <h4 class="font-semibold text-sm text-slate-900">Psychological Hooks</h4>
+          <p class="text-xs text-slate-500 leading-relaxed">Injects fear, urgency, and ALL-CAPS triggers to exploit social media amplification algorithms.</p>
         </div>
-        <div class="cyber-card rounded-xl p-4 space-y-1.5">
-          <div class="text-xs font-bold text-amber-300 mono">TECHNIQUE 03</div>
-          <h4 class="font-bold text-sm text-white">Entity Mutation</h4>
-          <p class="text-xs text-slate-400">Alters only 1–2 numbers or policies inside a true article—caught deterministically by on-chain keccak256 hashes.</p>
+        <div class="surface-card rounded-xl p-4 space-y-1.5">
+          <div class="text-[11px] font-semibold text-amber-700 mono">03 · ENTITY MUTATION</div>
+          <h4 class="font-semibold text-sm text-slate-900">Minimal-Edit Spoofing</h4>
+          <p class="text-xs text-slate-500 leading-relaxed">Alters 1–2 numbers or verbs in real news—caught deterministically by on-chain keccak256 hashes.</p>
         </div>
-        <div class="cyber-card rounded-xl p-4 space-y-1.5">
-          <div class="text-xs font-bold text-rose-300 mono">TECHNIQUE 04</div>
-          <h4 class="font-bold text-sm text-white">GAN / ELA &amp; Recaption</h4>
-          <p class="text-xs text-slate-400">Synthesizes or splices pixels (exposed via Error Level Analysis) or pairs old photos with fake captions.</p>
+        <div class="surface-card rounded-xl p-4 space-y-1.5">
+          <div class="text-[11px] font-semibold text-rose-700 mono">04 · VISUAL / RECAPTION</div>
+          <h4 class="font-semibold text-sm text-slate-900">Multimodal Deception</h4>
+          <p class="text-xs text-slate-500 leading-relaxed">Splices JPEG pixels (caught by ELA heatmaps) or pairs real archival photos with false captions.</p>
         </div>
       </div>
     </section>
 
     <!-- TAB 3: BLOCKCHAIN PROVENANCE LEDGER -->
-    <section id="tab-provenance" class="tab-panel hidden space-y-6">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-5 cyber-card rounded-xl p-5 space-y-4">
-          <h2 class="text-base font-bold text-white">Anchor Verified Content On-Chain</h2>
-          <p class="text-xs text-slate-400">Creates a canonical <code class="mono text-cyan-300">keccak256</code> fingerprint, constructs an EIP-712 attestation, and anchors it to <code class="mono text-indigo-300">AegisTruthRegistry.sol</code>.</p>
+    <section id="tab-provenance" class="tab-panel hidden">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-5 surface-card rounded-xl p-5 space-y-4">
+          <h2 class="text-sm font-semibold text-slate-900">Anchor Verified Content On-Chain</h2>
+          <p class="text-xs text-slate-500">Generates a canonical <code class="mono text-indigo-700">keccak256</code> fingerprint, prepares an EIP-712 attestation, and anchors it to <code class="mono text-indigo-700">AegisTruthRegistry.sol</code>.</p>
           <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Publisher / Newsroom Name</label>
-            <input id="prov-pub-name" type="text" value="Aurora Research Press" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+            <label class="block text-xs font-medium text-slate-600 mb-1">Publisher Name</label>
+            <input id="prov-pub-name" type="text" value="Aurora Research Press" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Original Headline</label>
-            <input id="prov-pub-headline" type="text" value="Aurora CSE-DS Launches Open Blockchain Provenance Lab" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white" />
+            <label class="block text-xs font-medium text-slate-600 mb-1">Original Headline</label>
+            <input id="prov-pub-headline" type="text" value="Aurora CSE-DS Launches Open Blockchain Provenance Lab" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-300 mb-1">Canonical Article Body</label>
-            <textarea id="prov-pub-body" rows="4" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">According to an official statement published by Aurora University CSE-DS (LG09), students deployed AegisTruth on Base Sepolia to protect digital journalism with cryptographic media provenance.</textarea>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Canonical Article Body</label>
+            <textarea id="prov-pub-body" rows="4" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900">According to an official statement published by Aurora University CSE-DS (LG09), students deployed AegisTruth on Base Sepolia to protect digital journalism with cryptographic media provenance.</textarea>
           </div>
-          <button id="anchor-provenance-btn" class="w-full py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
+          <button id="anchor-provenance-btn" class="w-full py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm transition">
             Sign (EIP-712) &amp; Anchor Provenance
           </button>
-          <div id="anchor-result-box" class="hidden rounded-lg p-3 bg-slate-950 border border-emerald-500/30 text-xs mono text-emerald-300 break-all"></div>
+          <div id="anchor-result-box" class="hidden rounded-lg p-3 bg-emerald-50 border border-emerald-200 text-xs mono text-emerald-900 break-all"></div>
         </div>
 
-        <div class="lg:col-span-7 cyber-card rounded-xl p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="lg:col-span-7 surface-card rounded-xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
-              <h2 class="text-base font-bold text-white">Base Sepolia Provenance Ledger</h2>
-              <p class="text-xs text-slate-400 mono">Contract: 0x7A9e4F2C81b9dD6e4c11A8F2B5e04c92F813C402</p>
+              <h2 class="text-sm font-semibold text-slate-900">Base Sepolia Provenance Ledger</h2>
+              <p class="text-[11px] text-slate-500 mono">Contract: 0x7A9e4F2C81b9dD6e4c11A8F2B5e04c92F813C402</p>
             </div>
-            <button onclick="loadProvenanceLedger()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700">
+            <button onclick="loadProvenanceLedger()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 border border-slate-200">
               Refresh Ledger
             </button>
           </div>
-          <div id="provenance-ledger-list" class="space-y-3 max-h-[430px] overflow-y-auto pr-1"></div>
+          <div id="provenance-ledger-list" class="space-y-3 max-h-[460px] overflow-y-auto pr-1"></div>
         </div>
       </div>
     </section>
 
     <!-- TAB 4: DWDM OLAP & DATA MINING -->
-    <section id="tab-dwdm" class="tab-panel hidden space-y-6">
-      <div class="cyber-card rounded-xl p-5 space-y-4">
+    <section id="tab-dwdm" class="tab-panel hidden space-y-5">
+      <div class="surface-card rounded-xl p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-bold text-white">Star Schema OLAP Cube &amp; Unsupervised Data Mining</h2>
-            <p class="text-xs text-slate-400">Interactive OLAP operations over <code class="mono text-cyan-300">fact_news_audits</code> + SCD Type 2 <code class="mono text-cyan-300">dim_publisher</code> + K-Means (<span class="mono">k=4</span>) &amp; FP-Growth.</p>
+            <h2 class="text-sm font-semibold text-slate-900">Star Schema OLAP Cube &amp; Unsupervised Data Mining</h2>
+            <p class="text-xs text-slate-500">Interactive OLAP operations over <code class="mono text-indigo-700">fact_news_audits</code> + SCD Type 2 <code class="mono text-indigo-700">dim_publisher_scd2</code> + K-Means (<span class="mono">k=4</span>) &amp; FP-Growth.</p>
           </div>
-          <div id="olap-latency-badge" class="px-3 py-1 rounded-lg text-xs mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          <div id="olap-latency-badge" class="px-3 py-1 rounded-md text-xs mono bg-emerald-50 text-emerald-800 border border-emerald-200">
             Query Latency: -- ms
           </div>
         </div>
 
         <div class="flex flex-wrap gap-2 items-center">
-          <button onclick="runOlap('summary')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-600">All Fact Rows</button>
-          <button onclick="runOlap('rollup')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30">OLAP Roll-Up (By Date)</button>
-          <button onclick="runOlap('drilldown')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30">OLAP Drill-Down (Risk &ge; 70)</button>
-          <button onclick="runOlap('slice', 'MULTIMODAL')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30">OLAP Slice (MULTIMODAL)</button>
-          <button onclick="runOlap('dice', 'TEXT', 'LLM_MIMICRY')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30">OLAP Dice (TEXT &times; LLM)</button>
-          <button onclick="runOlap('pivot')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30">OLAP Pivot (Technique &times; Modality)</button>
+          <button onclick="runOlap('summary')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200">All Fact Rows</button>
+          <button onclick="runOlap('rollup')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200">OLAP Roll-Up (Date)</button>
+          <button onclick="runOlap('drilldown')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200">OLAP Drill-Down (Risk &ge; 70)</button>
+          <button onclick="runOlap('slice', 'MULTIMODAL')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200">OLAP Slice (MULTIMODAL)</button>
+          <button onclick="runOlap('dice', 'TEXT', 'LLM_MIMICRY')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200">OLAP Dice (TEXT &times; LLM)</button>
+          <button onclick="runOlap('pivot')" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200">OLAP Pivot (Matrix)</button>
         </div>
 
-        <div class="overflow-x-auto rounded-lg border border-slate-800">
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
           <table id="olap-table" class="w-full text-left text-xs">
-            <thead class="bg-slate-900 text-slate-300 mono"></thead>
-            <tbody class="divide-y divide-slate-800/70 bg-slate-950/60"></tbody>
+            <thead class="bg-slate-100 text-slate-700 mono"></thead>
+            <tbody class="divide-y divide-slate-200 bg-white"></tbody>
           </table>
         </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-6 cyber-card rounded-xl p-5 space-y-3">
-          <h3 class="text-sm font-bold text-white">K-Means (<span class="mono">k=4</span>) Narrative Archetypes (Silhouette = 0.6898)</h3>
+        <div class="lg:col-span-6 surface-card rounded-xl p-5 space-y-3">
+          <h3 class="text-sm font-semibold text-slate-900">K-Means (<span class="mono">k=4</span>) Narrative Archetypes (Silhouette = 0.6898)</h3>
           <canvas id="kmeans-chart" height="190"></canvas>
         </div>
-        <div class="lg:col-span-6 cyber-card rounded-xl p-5 space-y-3">
-          <h3 class="text-sm font-bold text-white">FP-Growth Frequent Misinformation Trigger Rules</h3>
-          <div class="overflow-x-auto rounded-lg border border-slate-800">
+        <div class="lg:col-span-6 surface-card rounded-xl p-5 space-y-3">
+          <h3 class="text-sm font-semibold text-slate-900">FP-Growth Frequent Misinformation Trigger Rules</h3>
+          <div class="overflow-x-auto rounded-lg border border-slate-200">
             <table class="w-full text-left text-xs">
-              <thead class="bg-slate-900 text-slate-300 mono">
+              <thead class="bg-slate-100 text-slate-700 mono">
                 <tr>
-                  <th class="p-2">Antecedent Pattern</th>
-                  <th class="p-2">Consequent</th>
-                  <th class="p-2">Supp</th>
-                  <th class="p-2">Conf</th>
-                  <th class="p-2">Lift</th>
+                  <th class="p-2.5">Antecedent Pattern</th>
+                  <th class="p-2.5">Consequent</th>
+                  <th class="p-2.5">Supp</th>
+                  <th class="p-2.5">Conf</th>
+                  <th class="p-2.5">Lift</th>
                 </tr>
               </thead>
-              <tbody id="fpgrowth-tbody" class="divide-y divide-slate-800/70 bg-slate-950/60"></tbody>
+              <tbody id="fpgrowth-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
             </table>
           </div>
         </div>
       </div>
 
-      <!-- SCD Type 2 Table -->
-      <div class="cyber-card rounded-xl p-5 space-y-3">
-        <h3 class="text-sm font-bold text-white">Slowly Changing Dimensions (SCD Type 2) — Publisher Trust Audit Trail</h3>
-        <div class="overflow-x-auto rounded-lg border border-slate-800">
+      <div class="surface-card rounded-xl p-5 space-y-3">
+        <h3 class="text-sm font-semibold text-slate-900">Slowly Changing Dimensions (SCD Type 2) — Publisher Trust Audit Trail</h3>
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
           <table class="w-full text-left text-xs">
-            <thead class="bg-slate-900 text-slate-300 mono">
+            <thead class="bg-slate-100 text-slate-700 mono">
               <tr>
-                <th class="p-2">Surrogate Key</th>
-                <th class="p-2">Publisher</th>
-                <th class="p-2">Behavioral Tier</th>
-                <th class="p-2">Trust Score</th>
-                <th class="p-2">Valid From</th>
-                <th class="p-2">Valid To</th>
-                <th class="p-2">Current?</th>
+                <th class="p-2.5">Surrogate Key</th>
+                <th class="p-2.5">Publisher</th>
+                <th class="p-2.5">Behavioral Tier</th>
+                <th class="p-2.5">Trust Score</th>
+                <th class="p-2.5">Valid From</th>
+                <th class="p-2.5">Valid To</th>
+                <th class="p-2.5">Status</th>
               </tr>
             </thead>
-            <tbody id="scd2-tbody" class="divide-y divide-slate-800/70 bg-slate-950/60"></tbody>
+            <tbody id="scd2-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
           </table>
         </div>
       </div>
@@ -402,35 +404,35 @@
 
   </main>
 
-  <!-- Footer -->
-  <footer class="border-t border-slate-800/80 bg-slate-950/80 py-3 px-4 text-center text-xs text-slate-500">
-    AegisTruth • Aurora Higher Education &amp; Research Academy • Dept. of CSE-DS (LG09) • Jeedimetla Charan (241U1R3026) &amp; Rakesh Jakkula (214U1R3020) • Guide: Prof. K. Ravikanth
+  <!-- Minimal Academic Footer -->
+  <footer class="border-t border-slate-200 bg-white py-3.5 px-6 text-center text-xs text-slate-500">
+    AegisTruth · Aurora Higher Education &amp; Research Academy · Dept. of CSE-DS (LG09) · Jeedimetla Charan (241U1R3026) &amp; Rakesh Jakkula (214U1R3020) · Guide: Prof. K. Ravikanth
   </footer>
 
-  <!-- Grok / Groq API Key Modal -->
-  <div id="api-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="cyber-card rounded-2xl max-w-md w-full p-5 space-y-4">
+  <!-- Optional Live LLM Swarm Config Modal -->
+  <div id="api-modal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl max-w-md w-full p-6 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-white">Optional Live LLM Swarm Config</h3>
-        <button id="close-api-modal-btn" class="text-slate-400 hover:text-white text-sm">✕</button>
+        <h3 class="text-base font-semibold text-slate-900">Optional Live LLM Swarm Config</h3>
+        <button id="close-api-modal-btn" class="text-slate-400 hover:text-slate-700 text-sm">✕</button>
       </div>
-      <p class="text-xs text-slate-400">
+      <p class="text-xs text-slate-500 leading-relaxed">
         AegisTruth works completely out of the box with deterministic stylometry, Canvas ELA, and ML scoring. To enable live multi-agent reasoning, provide your <strong>xAI Grok</strong> or <strong>GroqCloud</strong> key (stored only in your browser).
       </p>
       <div>
-        <label class="block text-xs font-semibold text-slate-300 mb-1">Provider</label>
-        <select id="llm-provider-input" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+        <label class="block text-xs font-medium text-slate-700 mb-1">Provider</label>
+        <select id="llm-provider-input" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900">
           <option value="xai">xAI Grok (api.x.ai)</option>
           <option value="groq">GroqCloud (api.groq.com)</option>
         </select>
       </div>
       <div>
-        <label class="block text-xs font-semibold text-slate-300 mb-1">API Key</label>
-        <input id="llm-key-input" type="password" placeholder="xai-... or gsk_..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white mono" />
+        <label class="block text-xs font-medium text-slate-700 mb-1">API Key</label>
+        <input id="llm-key-input" type="password" placeholder="xai-... or gsk_..." class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 mono" />
       </div>
-      <div class="flex gap-2 justify-end">
-        <button id="clear-api-key-btn" class="px-3 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-300 hover:bg-slate-700">Clear Key</button>
-        <button id="save-api-key-btn" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400">Save Config</button>
+      <div class="flex gap-2 justify-end pt-1">
+        <button id="clear-api-key-btn" class="px-3 py-1.5 rounded-lg text-xs bg-slate-100 text-slate-700 hover:bg-slate-200">Clear Key</button>
+        <button id="save-api-key-btn" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-indigo-950 text-white hover:bg-indigo-900">Save Config</button>
       </div>
     </div>
   </div>
