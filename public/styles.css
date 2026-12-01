@@ -1,0 +1,56 @@
+:root {
+  --bg-deep: #050814;
+  --bg-panel: #0b1121;
+  --bg-card: #11192e;
+  --border-subtle: rgba(56, 189, 248, 0.16);
+  --accent-cyan: #22d3ee;
+  --accent-indigo: #6366f1;
+}
+
+body {
+  background-color: var(--bg-deep);
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(99, 102, 241, 0.12), transparent 36%),
+    radial-gradient(circle at 88% 15%, rgba(34, 211, 238, 0.09), transparent 32%);
+  color: #e2e8f0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.cyber-card {
+  background: linear-gradient(180deg, rgba(17, 25, 46, 0.92), rgba(11, 17, 33, 0.96));
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.tab-btn.active {
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.18), rgba(99, 102, 241, 0.2));
+  border-color: #22d3ee;
+  color: #67e8f9;
+}
+
+.xai-highlight {
+  background: rgba(244, 63, 94, 0.22);
+  border-bottom: 1px dashed #fb7185;
+  color: #fecdd3;
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #070b17;
+}
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}

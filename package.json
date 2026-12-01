@@ -1,0 +1,13 @@
+{
+  "name": "aegis-truth",
+  "version": "1.0.0",
+  "description": "AegisTruth: Autonomous Multi-Modal Misinformation Forensics & On-Chain Media Provenance Protocol",
+  "main": "api/forensics.js",
+  "scripts": {
+    "start": "node scripts/local_server.js",
+    "test": "node tests/test_suite.js"
+  },
+  "dependencies": {
+    "ethers": "^6.13.4"
+  }
+}
