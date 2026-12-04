@@ -1,3 +1,4 @@
+import json
 import os
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
@@ -11,24 +12,28 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 FIG_DIR = os.path.join(BASE_DIR, "docs", "figures")
 LOGO_DIR = os.path.join(BASE_DIR, "assets", "logos")
 OUT_DOCX = os.path.join(BASE_DIR, "docs", "AEGISTRUTH_DWDM_PROJECT_REPORT.docx")
+TOC_JSON = os.path.join(BASE_DIR, "docs", "toc_pages.json")
 
 GITHUB_URL = os.environ.get("AEGISTRUTH_GITHUB_URL", "https://github.com/JeedimetlaCharan704/aegis-truth")
 VERCEL_URL = os.environ.get("AEGISTRUTH_VERCEL_URL", "https://aegistruth-protocol.vercel.app")
 VERCEL_ALT_URL = "https://aegis-truth.vercel.app"
 
-NAVY = RGBColor(0x1E, 0x1B, 0x4B)
-INDIGO = RGBColor(0x43, 0x38, 0xCA)
-SLATE = RGBColor(0x1E, 0x29, 0x3B)
-MUTED = RGBColor(0x47, 0x55, 0x69)
-LINK_BLUE = RGBColor(0x1D, 0x4E, 0xD8)
+BLACK = RGBColor(0x00, 0x00, 0x00)
+LINK_BLUE = RGBColor(0x05, 0x63, 0xC1)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
+FONT = "Times New Roman"
 
 
-def apply_page_borders_and_headers(doc):
-    # Set default Normal style font to Times New Roman
-    normal_style = doc.styles["Normal"]
-    normal_style.font.name = "Times New Roman"
-    normal_style.font.size = Pt(12)
+def setup_document(doc):
+    normal = doc.styles["Normal"]
+    normal.font.name = FONT
+    normal.font.size = Pt(12)
+    normal.font.color.rgb = BLACK
+    rPr = normal.element.get_or_add_rPr()
+    rFonts = OxmlElement("w:rFonts")
+    for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
+        rFonts.set(qn(attr), FONT)
+    rPr.append(rFonts)
 
     for sec in doc.sections:
         sec.page_width = Inches(8.5)
@@ -37,56 +42,37 @@ def apply_page_borders_and_headers(doc):
         sec.bottom_margin = Inches(1.0)
         sec.left_margin = Inches(1.0)
         sec.right_margin = Inches(1.0)
-        sec.header_distance = Inches(0.45)
-        sec.footer_distance = Inches(0.45)
 
-        # Double-line page border matching Aurora DWDM reference report
         sectPr = sec._sectPr
         for old in sectPr.findall(qn("w:pgBorders")):
             sectPr.remove(old)
         pgBorders = parse_xml(
             f'<w:pgBorders {nsdecls("w")} w:offsetFrom="page">'
-            '<w:top w:val="double" w:color="1E1B4B" w:sz="6" w:space="18"/>'
-            '<w:left w:val="double" w:color="1E1B4B" w:sz="6" w:space="18"/>'
-            '<w:bottom w:val="double" w:color="1E1B4B" w:sz="6" w:space="18"/>'
-            '<w:right w:val="double" w:color="1E1B4B" w:sz="6" w:space="18"/>'
+            '<w:top w:val="single" w:color="000000" w:sz="8" w:space="24"/>'
+            '<w:left w:val="single" w:color="000000" w:sz="8" w:space="24"/>'
+            '<w:bottom w:val="single" w:color="000000" w:sz="8" w:space="24"/>'
+            '<w:right w:val="single" w:color="000000" w:sz="8" w:space="24"/>'
             "</w:pgBorders>"
         )
         sectPr.append(pgBorders)
 
-        # Suppress header/footer on cover page
-        sec.different_first_page_header_footer = True
-        hdr = sec.header.paragraphs[0]
-        hdr.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        add_run(hdr, "AegisTruth: Fake News Generative Techniques & On-Chain Provenance | Dept. of CSE-DS (LG09)",
-                size=9, italic=True, color=MUTED)
 
-        ftr = sec.footer.paragraphs[0]
-        ftr.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        add_run(ftr, "Aurora Higher Education and Research Academy (Deemed-to-be-University)  •  DWDM Capstone Report  •  2026–2027",
-                size=9, color=MUTED)
-
-
-def set_cell_bg(cell, hex_color):
-    tcPr = cell._tc.get_or_add_tcPr()
-    shd = OxmlElement("w:shd")
-    shd.set(qn("w:val"), "clear")
-    shd.set(qn("w:color"), "auto")
-    shd.set(qn("w:fill"), hex_color)
-    tcPr.append(shd)
-
-
-def add_run(p, text, size=12, bold=False, italic=False, color=SLATE, font_name="Times New Roman"):
+def add_run(p, text, size=12, bold=False, italic=False, color=BLACK, font_name=FONT):
     r = p.add_run(text)
     r.font.name = font_name
     r.font.size = Pt(size)
     r.bold = bold
     r.italic = italic
     r.font.color.rgb = color
+    rPr = r._r.get_or_add_rPr()
+    rFonts = OxmlElement("w:rFonts")
+    for attr in ("w:ascii", "w:hAnsi", "w:cs"):
+        rFonts.set(qn(attr), font_name)
+    rPr.append(rFonts)
     return r
 
 
-def add_hyperlink(paragraph, url, text, size=11.5):
+def add_hyperlink(paragraph, url, text, size=12, italic=False):
     part = paragraph.part
     r_id = part.relate_to(url, RELATIONSHIP_TYPE.HYPERLINK, is_external=True)
     hyperlink = OxmlElement("w:hyperlink")
@@ -95,20 +81,22 @@ def add_hyperlink(paragraph, url, text, size=11.5):
     new_run = OxmlElement("w:r")
     rPr = OxmlElement("w:rPr")
     rFonts = OxmlElement("w:rFonts")
-    rFonts.set(qn("w:ascii"), "Times New Roman")
-    rFonts.set(qn("w:hAnsi"), "Times New Roman")
+    for attr in ("w:ascii", "w:hAnsi", "w:cs"):
+        rFonts.set(qn(attr), FONT)
     rPr.append(rFonts)
     color = OxmlElement("w:color")
-    color.set(qn("w:val"), "1D4ED8")
+    color.set(qn("w:val"), "0563C1")
     rPr.append(color)
     u = OxmlElement("w:u")
     u.set(qn("w:val"), "single")
     rPr.append(u)
+    if italic:
+        rPr.append(OxmlElement("w:i"))
     sz = OxmlElement("w:sz")
     sz.set(qn("w:val"), str(int(size * 2)))
     rPr.append(sz)
-
     new_run.append(rPr)
+
     t = OxmlElement("w:t")
     t.text = text
     new_run.append(t)
@@ -117,422 +105,1042 @@ def add_hyperlink(paragraph, url, text, size=11.5):
     return hyperlink
 
 
-def add_chapter_heading(doc, title):
+def add_dual_logos_header(doc):
+    tbl = doc.add_table(rows=1, cols=2)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl.autofit = False
+    # Remove all borders on header logo table
+    tblPr = tbl._tbl.tblPr
+    borders = parse_xml(
+        f'<w:tblBorders {nsdecls("w")}>'
+        '<w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/>'
+        '<w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/>'
+        '</w:tblBorders>'
+    )
+    tblPr.append(borders)
+
+    left_cell = tbl.rows[0].cells[0]
+    right_cell = tbl.rows[0].cells[1]
+    left_cell.width = Inches(4.2)
+    right_cell.width = Inches(2.3)
+
+    p_l = left_cell.paragraphs[0]
+    p_l.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    logo_left = os.path.join(LOGO_DIR, "slide1_logo_2.jpg")
+    if os.path.exists(logo_left):
+        p_l.add_run().add_picture(logo_left, width=Inches(1.65))
+
+    p_r = right_cell.paragraphs[0]
+    p_r.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    logo_right = os.path.join(LOGO_DIR, "slide1_logo_1.jpg")
+    if os.path.exists(logo_right):
+        p_r.add_run().add_picture(logo_right, width=Inches(1.05))
+
+
+def add_center_heading(doc, text, size=14, space_before=10, space_after=10):
     p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(14)
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(space_before)
+    p.paragraph_format.space_after = Pt(space_after)
+    add_run(p, text, size=size, bold=True, color=BLACK)
+    return p
+
+
+def add_chapter_title(doc, text):
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.space_before = Pt(4)
     p.paragraph_format.space_after = Pt(8)
-    pBdr = parse_xml(f'<w:pBdr {nsdecls("w")}><w:bottom w:val="single" w:sz="8" w:space="4" w:color="4338CA"/></w:pBdr>')
-    p._p.get_or_add_pPr().append(pBdr)
-    add_run(p, title, size=16, bold=True, color=NAVY)
+    add_run(p, text, size=14, bold=True, color=BLACK)
     return p
 
 
-def add_subheading(doc, title):
+def add_sub_heading(doc, text):
     p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p.paragraph_format.space_before = Pt(10)
-    p.paragraph_format.space_after = Pt(4)
-    add_run(p, title, size=13, bold=True, color=INDIGO)
+    p.paragraph_format.space_after = Pt(5)
+    add_run(p, text, size=12, bold=True, italic=True, color=BLACK)
     return p
 
 
-def add_body(doc, text, justify=True, bold_prefix=""):
+def add_para(doc, text, justify=True, space_after=8, line_spacing=1.42, bold_prefix="", italic=False):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY if justify else WD_ALIGN_PARAGRAPH.LEFT
-    p.paragraph_format.space_after = Pt(6)
-    p.paragraph_format.line_spacing = 1.2
+    p.paragraph_format.space_after = Pt(space_after)
+    p.paragraph_format.line_spacing = line_spacing
     if bold_prefix:
-        add_run(p, bold_prefix, size=12, bold=True, color=NAVY)
-    add_run(p, text, size=12, color=SLATE)
+        add_run(p, bold_prefix, size=12, bold=True, color=BLACK)
+    add_run(p, text, size=12, italic=italic, color=BLACK)
     return p
 
 
 def add_bullet(doc, lead, rest):
-    p = doc.add_paragraph(style="List Bullet")
+    p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    p.paragraph_format.space_after = Pt(4)
-    p.paragraph_format.line_spacing = 1.15
-    add_run(p, lead, size=11.5, bold=True, color=NAVY)
-    add_run(p, rest, size=11.5, color=SLATE)
+    p.paragraph_format.left_indent = Inches(0.25)
+    p.paragraph_format.space_after = Pt(7)
+    p.paragraph_format.line_spacing = 1.42
+    add_run(p, "• " + lead, size=12, bold=True, color=BLACK)
+    add_run(p, rest, size=12, color=BLACK)
     return p
 
 
-def add_styled_table(doc, headers, rows):
-    table = doc.add_table(rows=len(rows) + 1, cols=len(headers))
-    table.style = "Table Grid"
-    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+def add_mono_block(doc, lines):
+    for ln in lines:
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p.paragraph_format.left_indent = Inches(0.15)
+        p.paragraph_format.space_after = Pt(3)
+        p.paragraph_format.line_spacing = 1.25
+        add_run(p, ln, size=11.5, color=BLACK)
+
+
+def add_table(doc, headers, rows, caption="", col_widths=None):
+    tbl = doc.add_table(rows=len(rows) + 1, cols=len(headers))
+    tbl.style = "Table Grid"
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     for c_idx, h in enumerate(headers):
-        cell = table.rows[0].cells[c_idx]
-        set_cell_bg(cell, "1E1B4B")
+        cell = tbl.rows[0].cells[c_idx]
+        if col_widths:
+            cell.width = Inches(col_widths[c_idx])
         p = cell.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        add_run(p, h, size=10.5, bold=True, color=WHITE)
+        p.paragraph_format.space_before = Pt(4)
+        p.paragraph_format.space_after = Pt(4)
+        add_run(p, h, size=11, bold=True, color=BLACK)
     for r_idx, row in enumerate(rows):
-        bg = "F8FAFC" if r_idx % 2 == 1 else "FFFFFF"
         for c_idx, val in enumerate(row):
-            cell = table.rows[r_idx + 1].cells[c_idx]
-            set_cell_bg(cell, bg)
+            cell = tbl.rows[r_idx + 1].cells[c_idx]
+            if col_widths:
+                cell.width = Inches(col_widths[c_idx])
             p = cell.paragraphs[0]
-            add_run(p, str(val), size=10, color=SLATE)
-    doc.add_paragraph()
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p.paragraph_format.space_before = Pt(4)
+            p.paragraph_format.space_after = Pt(4)
+            p.paragraph_format.line_spacing = 1.2
+            add_run(p, str(val), size=10.5, bold=False, color=BLACK)
+    if caption:
+        cap = doc.add_paragraph()
+        cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        cap.paragraph_format.space_before = Pt(6)
+        cap.paragraph_format.space_after = Pt(10)
+        add_run(cap, caption, size=11, bold=True, italic=True, color=BLACK)
+    else:
+        doc.add_paragraph()
 
 
-def add_figure(doc, filename, caption, width_in=5.9):
+def add_fig(doc, filename, caption, width_in=5.8):
     path = os.path.join(FIG_DIR, filename)
     if os.path.exists(path):
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.space_before = Pt(6)
+        p.paragraph_format.space_after = Pt(4)
         p.add_run().add_picture(path, width=Inches(width_in))
         cap = doc.add_paragraph()
         cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        cap.paragraph_format.space_after = Pt(8)
-        add_run(cap, caption, size=10.5, italic=True, color=MUTED)
+        cap.paragraph_format.space_after = Pt(10)
+        add_run(cap, caption, size=11, bold=True, italic=True, color=BLACK)
 
 
-def add_code_block(doc, code_text):
-    tbl = doc.add_table(rows=1, cols=1)
-    tbl.style = "Table Grid"
-    cell = tbl.rows[0].cells[0]
-    set_cell_bg(cell, "F1F5F9")
-    p = cell.paragraphs[0]
-    p.paragraph_format.space_before = Pt(3)
-    p.paragraph_format.space_after = Pt(3)
-    add_run(p, code_text, size=9.5, color=NAVY, font_name="Courier New")
-    doc.add_paragraph()
+def load_toc_pages():
+    defaults = {
+        "DECLARATION": "2",
+        "CERTIFICATE": "3",
+        "ACKNOWLEDGEMENT": "4",
+        "ABSTRACT": "5–6",
+        "Chapter – 1": "9–13",
+        "Chapter – 2": "14–20",
+        "Chapter – 3": "21–32",
+        "Chapter – 4": "33–38",
+        "Chapter – 5": "39–45",
+        "Chapter – 6": "46–47",
+        "Chapter – 7": "48–50",
+    }
+    if os.path.exists(TOC_JSON):
+        try:
+            with open(TOC_JSON, "r", encoding="utf-8") as f:
+                defaults.update(json.load(f))
+        except Exception:
+            pass
+    return defaults
 
 
 def build_report():
     doc = Document()
-    apply_page_borders_and_headers(doc)
+    setup_document(doc)
+    toc_pages = load_toc_pages()
 
-    # ================= COVER PAGE =================
-    p_uni = doc.add_paragraph()
-    p_uni.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    add_run(p_uni, "AURORA HIGHER EDUCATION AND RESEARCH ACADEMY\n(Deemed-to-be-University)\nParvathapur, Uppal, Hyderabad, Telangana – 500 098", size=15, bold=True, color=NAVY)
-
-    logo_path = os.path.join(LOGO_DIR, "slide1_logo_2.jpg")
-    if os.path.exists(logo_path):
-        p_logo = doc.add_paragraph()
-        p_logo.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_logo.paragraph_format.space_before = Pt(10)
-        p_logo.add_run().add_picture(logo_path, width=Inches(2.1))
-
-    p_title = doc.add_paragraph()
-    p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_title.paragraph_format.space_before = Pt(14)
-    add_run(p_title, "A PROJECT REPORT ON\n\n", size=12, bold=True, color=SLATE)
-    add_run(p_title, "A COMPREHENSIVE ANALYSIS OF FAKE NEWS GENERATIVE TECHNIQUES\n", size=15, bold=True, color=NAVY)
-    add_run(p_title, "Implemented via AegisTruth: Autonomous Multi-Modal Misinformation Forensics & On-Chain Media Provenance Protocol", size=12, bold=True, color=INDIGO)
-
-    p_deg = doc.add_paragraph()
-    p_deg.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_deg.paragraph_format.space_before = Pt(16)
-    add_run(p_deg, "Submitted in partial fulfillment of the requirements for the award of the degree of\nBACHELOR OF TECHNOLOGY\nin\nCOMPUTER SCIENCE & ENGINEERING (DATA SCIENCE)", size=11.5, bold=True, color=SLATE)
-
-    p_dept = doc.add_paragraph()
-    p_dept.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_dept.paragraph_format.space_before = Pt(14)
-    add_run(p_dept, "Submitted by\nJEEDIMETLA CHARAN (Roll No: 241U1R3026)\nRAKESH JAKKULA (Roll No: 214U1R3020)\nLearning Group: LG09\n\nUnder the Esteemed Guidance of\nProf. K. RAVIKANTH\nAssistant Professor, Department of CSE\n\nDEPARTMENT OF COMPUTER SCIENCE & ENGINEERING (CSE-DS)\nSCHOOL OF ENGINEERING\nACADEMIC YEAR 2026–2027", size=11.5, bold=True, color=NAVY)
-
-    doc.add_page_break()
-
-    # ================= CERTIFICATE =================
-    add_chapter_heading(doc, "CERTIFICATE")
-    add_body(doc, 'This is to certify that the project report entitled "A Comprehensive Analysis of Fake News Generative Techniques — AegisTruth: Autonomous Multi-Modal Misinformation Forensics & On-Chain Media Provenance Protocol" is a bonafide record of the research and engineering work carried out by JEEDIMETLA CHARAN (Roll No: 241U1R3026) and RAKESH JAKKULA (Roll No: 214U1R3020) of Learning Group LG09, in partial fulfillment of the requirements for the award of the degree of Bachelor of Technology in Computer Science & Engineering (Data Science), School of Engineering, Aurora Higher Education and Research Academy (Deemed-to-be-University), Hyderabad, for the academic year 2026–2027.')
-    add_body(doc, "The project satisfies both theoretical research requirements and practical Data Warehousing & Data Mining (DWDM) engineering standards, implementing a dimensional Star Schema, Slowly Changing Dimensions (SCD Type 2), Multi-Dimensional OLAP cube operations, Isolation Forest outlier detection, K-Means++ clustering, FP-Growth association rule mining, Error Level Analysis (ELA) visual forensics, and Base Sepolia Blockchain Media Provenance.")
-    doc.add_paragraph()
-    add_styled_table(doc, ["Internal Guide & Course Instructor", "Head of Department / Dean"], [
-        ["\n\nProf. K. Ravikanth\nAssistant Professor, Dept. of CSE\nSchool of Engineering, Aurora University", "\n\nDr. Mahesh Prabhu\nProfessor & Head / Dean, Dept. of CSE\nSchool of Engineering, Aurora University"]
-    ])
-
-    doc.add_page_break()
-
-    # ================= DECLARATION =================
-    add_chapter_heading(doc, "DECLARATION")
-    add_body(doc, "We, JEEDIMETLA CHARAN (Roll No: 241U1R3026) and RAKESH JAKKULA (Roll No: 214U1R3020), students of III Year B.Tech in Computer Science & Engineering (Data Science), Learning Group LG09, School of Engineering, Aurora Higher Education and Research Academy (Deemed-to-be-University), hereby declare that the project report entitled 'A Comprehensive Analysis of Fake News Generative Techniques — AegisTruth Protocol' is our original work conducted under the guidance of Prof. K. Ravikanth, Assistant Professor, Dept. of CSE, and Dr. Mahesh Prabhu, Professor & Head / Dean, Dept. of CSE.")
-    add_body(doc, "We further confirm that this work has not been submitted previously to any other university or examining body for any degree or diploma. All scholarly literature, DOIs, open-source libraries, and blockchain standards utilized have been formally cited and acknowledged.")
-
-    doc.add_page_break()
-
-    # ================= ACKNOWLEDGEMENTS =================
-    add_chapter_heading(doc, "ACKNOWLEDGEMENTS")
-    add_body(doc, "The completion of this Data Warehousing and Data Mining (DWDM) capstone project would not have been possible without the mentorship, critical evaluation, and computational resources provided by Aurora Higher Education and Research Academy.")
-    add_body(doc, "First and foremost, we express our deepest gratitude to our internal guide and course instructor, Prof. K. RAVIKANTH, Assistant Professor, Dept. of CSE, for motivating us to elevate our theoretical analysis of fake news generative techniques into an end-to-end working DWDM and Blockchain transparency platform.")
-    add_body(doc, "We extend our sincere thanks to Dr. MAHESH PRABHU, Professor & Head / Dean, Dept. of CSE / School of Engineering, for his visionary academic leadership and continuous support.")
-    add_body(doc, "Finally, we thank the university leadership, our families, and our teammates in Learning Group LG09 for their encouragement throughout the development, testing, and deployment of AegisTruth.")
-
-    doc.add_page_break()
-
-    # ================= ABSTRACT =================
-    add_chapter_heading(doc, "ABSTRACT")
-    add_body(doc, "The rapid growth of digital technology, social media platforms, and Artificial Intelligence (AI) has significantly changed the way information is created, shared, and consumed. Although these technologies provide instantaneous access to global information, they have also accelerated the spread of fake news and misleading content across the internet. Fake news refers to false, fabricated, or manipulated information presented as genuine news with the intention of misleading people, influencing public opinions, creating public panic, or distorting institutional trust. The increasing availability of Artificial Intelligence (AI), Machine Learning (ML), and Generative AI has made it effortless to fabricate deceptive content across multiple modalities, including text, images, audio, and video.")
-    add_body(doc, 'This project, "A Comprehensive Analysis of Fake News Generative Techniques," investigates traditional misinformation mechanisms—such as misleading headlines, sensational emotional framing, and entity tampering—alongside modern Generative AI techniques including Large Language Models (LLMs), Generative Adversarial Networks (GANs), diffusion synthesis, and deepfakes. Furthermore, recognizing that passive detection models frequently lose the arms race against rapidly evolving generative models, this project introduces AegisTruth: an end-to-end Autonomous Multi-Modal Misinformation Forensics & On-Chain Media Provenance Protocol.')
-    add_body(doc, "AegisTruth operationalizes four unified engineering layers: (1) a Red-Team Generative Threat Lab demonstrating LLM authoritative style-mimicry, clickbait framing, minimal-edit entity tampering, and out-of-context captioning; (2) an Autonomous Multi-Modal Forensics Swarm computing stylometric Shannon entropy, sentence burstiness (CV), Type-Token Ratio, HTML5/PIL Error Level Analysis (ELA) pixel tampering heatmaps, cross-modal consistency scores, and optional xAI Grok / GroqCloud LLM reasoning; (3) a DWDM Dimensional Warehouse implementing a Star Schema (fact_news_audits joined with Slowly Changing Dimensions SCD Type 2 in dim_publisher_scd2), sub-6ms OLAP operations (Roll-Up, Drill-Down, Slice, Dice, Pivot), Isolation Forest anomaly detection (contamination=0.05), K-Means++ clustering (k=4, Silhouette Score = 0.6898), and FP-Growth association rule mining (Lift up to 4.15x); and (4) a Blockchain Transparency Layer (AegisTruthRegistry.sol on Base Sepolia, Chain ID: 84532) enforcing keccak256 content fingerprinting and EIP-712 publisher signatures.")
-    add_body(doc, "KEYWORDS: Fake News Generation, Generative AI, Large Language Models (LLMs), Generative Adversarial Networks (GANs), Deepfake Forensics, Error Level Analysis (ELA), Dimensional Data Warehouse (Star Schema), OLAP Cube, Isolation Forest, K-Means Clustering, FP-Growth, Blockchain Provenance, Base Sepolia, EIP-712.", bold_prefix="")
-
-    p_links = doc.add_paragraph()
-    add_run(p_links, "Live Production App: ", size=11.5, bold=True, color=NAVY)
-    add_hyperlink(p_links, VERCEL_URL, VERCEL_URL)
-    add_run(p_links, "  |  Mirror: ", size=11.5, bold=True, color=NAVY)
-    add_hyperlink(p_links, VERCEL_ALT_URL, VERCEL_ALT_URL)
-    p_git = doc.add_paragraph()
-    add_run(p_git, "GitHub Repository: ", size=11.5, bold=True, color=NAVY)
-    add_hyperlink(p_git, GITHUB_URL, GITHUB_URL)
-
-    doc.add_page_break()
-
-    # ================= TOC / LISTS =================
-    add_chapter_heading(doc, "TABLE OF CONTENTS")
-    add_styled_table(doc, ["Section / Chapter", "Title", "Core Focus"], [
-        ["Front Matter", "Certificate, Declaration, Acknowledgements, Abstract", "Institutional Certification & Executive Summary"],
-        ["Chapter 1", "Introduction & Background", "Fake News Evolution, OLTP vs. OLAP Dilemma, Objectives"],
-        ["Chapter 2", "Literature Survey & Generative Taxonomy", "9 Peer-Reviewed Studies with Verified DOI Links & Comparison Matrix"],
-        ["Chapter 3", "Software, Hardware & Web3 Requirements", "Vercel Edge, Python Scikit-Learn, Grok/Groq API, Base Sepolia"],
-        ["Chapter 4", "Dimensional Data Warehouse Design (DWDM)", "Star Schema, SCD Type 2 Audit Trail & 5 OLAP Cube Operations"],
-        ["Chapter 5", "Data Mining & Multi-Modal Forensics", "Isolation Forest, K-Means (k=4), FP-Growth, Stylometry & ELA"],
-        ["Chapter 6", "System Design & UML Architectural Modeling", "Pipeline Flowchart, UML Use Case & UML Class Diagrams"],
-        ["Chapter 7", "Implementation & Blockchain Provenance", "Serverless APIs, AegisTruthRegistry.sol, EIP-712 Signing & UI"],
-        ["Chapter 8", "Experimental Results & Benchmarking", "OLAP Latency Benchmarks, Silhouette 0.6898 & 8/8 Tests Passed"],
-        ["Chapter 9", "Ethical AI, Societal Impact & Limitations", "Responsible AI Governance, Censorship Resistance & Constraints"],
-        ["Chapter 10", "Conclusion, Future Roadmap & References", "C2PA Hardware Enclaves, zk-OLAP & Verified DOI Bibliography"]
-    ])
-
-    add_subheading(doc, "LIST OF FIGURES & LIST OF TABLES")
-    add_bullet(doc, "Figures 1.1 – 8.1: ", "System Architecture (Fig 1.1), Star Schema ER Model (Fig 4.1), K-Means Clusters (Fig 5.1), Multi-Modal Risk Signatures (Fig 5.2), FP-Growth Lift Chart (Fig 5.3), Pipeline Flowchart (Fig 6.1), UML Use Case (Fig 6.2), UML Class Diagram (Fig 6.3), OLAP Latency Benchmark (Fig 8.1).")
-    add_bullet(doc, "Tables 1.1 – 8.2: ", "OLTP vs. OLAP Matrix (1.1), Literature Survey Matrix (2.1), Generative Taxonomy (2.2), Software/Hardware Stack (3.1), Star Schema Dictionary (4.1), SCD Type 2 Audit History (4.2), FP-Growth Rules (5.1), OLAP Benchmark & Integration Test Summary (8.1–8.2).")
-
-    doc.add_page_break()
-
-    # ================= CHAPTER 1 =================
-    add_chapter_heading(doc, "CHAPTER 1: INTRODUCTION & BACKGROUND")
-    add_subheading(doc, "1.1 Evolution of Digital Information & Fake News")
-    add_body(doc, "The democratization of publishing through social networks, messaging applications, and automated content generators has eroded traditional editorial gatekeeping. Empirical research published in Science (Vosoughi et al., 2018) demonstrated that false news spreads six times faster than truthful reporting on social media platforms due to novelty and emotional arousal. Whereas first-generation fake news relied on manual rumors, fabricated blogs, and crude Photoshop splices, contemporary disinformation campaigns leverage Generative AI—Large Language Models (LLMs), Generative Adversarial Networks (GANs), and diffusion architectures—to produce hyper-realistic synthetic articles and imagery at industrial scale.")
-
-    add_subheading(doc, "1.2 The Analytical & Transparency Dilemma (OLTP vs. OLAP)")
-    add_body(doc, "Modern misinformation campaigns operate simultaneously across thousands of domains, social bots, and modalities (text, image, caption). Existing fact-checking platforms rely predominantly on On-Line Transaction Processing (OLTP) relational databases optimized for single-article CRUD operations. Asking complex multi-dimensional analytical questions—such as isolating all LLM-stylized articles exhibiting low sentence burstiness across unverified publishers over a 14-day window—triggers costly full-table joins. Furthermore, centralized fact-checking flags lack cryptographic origin proof, creating a trust deficit where malicious actors can falsely dismiss legitimate journalism as 'fake' (the Liar's Dividend).")
-
-    add_styled_table(doc, ["Architectural Dimension", "Traditional OLTP Fact-Check DB", "AegisTruth Star Schema OLAP + Web3"], [
-        ["Storage & Schema", "Normalized 3NF row-oriented tables", "Denormalized Star Schema + SCD Type 2"],
-        ["Analytical Query Latency", "140 ms – 268 ms+ (heavy multi-joins)", "1.36 ms – 5.6 ms (vectorized / columnar)"],
-        ["Visual Tampering Check", "Manual human review or black-box API", "Real-time HTML5 Canvas & PIL ELA Heatmaps"],
-        ["Cross-Modal Spoofing", "Ignored by text-only NLP classifiers", "Cross-modal keyword & caption alignment check"],
-        ["Tamper & Censorship Audit", "Mutable centralized admin database", "Base Sepolia keccak256 + EIP-712 Immutable Ledger"]
-    ])
-
-    add_subheading(doc, "1.3 Problem Statement & Primary Research Objectives")
-    add_body(doc, "To comprehensively study fake news generative techniques and engineer a practical defense, the proposed system must bridge theoretical taxonomy with verifiable Data Warehousing, Data Mining, and Cryptographic Provenance:")
-    add_bullet(doc, "Objective 1 — Taxonomy & Red-Team Benchmarking: ", "Analyze and simulate four core generative deception techniques (LLM Style-Mimicry, Sensational Emotional Framing, Minimal-Edit Entity Tampering, and Out-of-Context Recaptioning).")
-    add_bullet(doc, "Objective 2 — Multi-Modal Forensics Swarm: ", "Build a hybrid forensic pipeline computing Shannon token entropy, sentence burstiness (CV), Type-Token Ratio, Canvas Error Level Analysis (ELA) pixel residuals, and optional Grok/Groq LLM reasoning.")
-    add_bullet(doc, "Objective 3 — Dimensional Star Schema & SCD Type 2: ", "Model audit telemetry inside a Star Schema (fact_news_audits) with Slowly Changing Dimensions Type 2 (dim_publisher_scd2) to preserve publisher reputation history.")
-    add_bullet(doc, "Objective 4 — Interactive OLAP Cube Engine: ", "Implement Roll-Up, Drill-Down, Slice, Dice, and Pivot operations executing in sub-6ms latency.")
-    add_bullet(doc, "Objective 5 — Tri-Modal Unsupervised Data Mining: ", "Deploy Isolation Forest (contamination=0.05), K-Means++ (k=4, Silhouette = 0.6898), and FP-Growth association rule mining.")
-    add_bullet(doc, "Objective 6 — On-Chain Media Provenance: ", "Deploy AegisTruthRegistry.sol on Base Sepolia (Chain ID: 84532) with EIP-712 publisher signatures to detect even 1-character post-publication tampering deterministically.")
-
-    add_figure(doc, "fig1_architecture.png", "Figure 1.1: AegisTruth 4-Layer Multi-Modal Forensics, DWDM & Blockchain Provenance Architecture.")
-
-    # ================= CHAPTER 2 =================
-    add_chapter_heading(doc, "CHAPTER 2: LITERATURE SURVEY & TAXONOMY OF GENERATIVE TECHNIQUES")
-    add_subheading(doc, "2.1 Review of Seminal Literature (with Verified DOI Citations)")
-    add_body(doc, "This research synthesizes foundational peer-reviewed contributions across misinformation propagation science, Generative AI synthesis, computational forensics, Data Warehousing & Data Mining (DWDM), and cryptographic provenance:")
-
-    lit_papers = [
-        ("1. Vosoughi, Roy, & Aral (2018) — The Spread of True and False News Online (Science, Vol. 359)",
-         "Analyzed ~126,000 rumor cascades tweeted by ~3 million people. Proved falsehoods diffuse significantly farther, faster, and more broadly than truth across every category due to novelty and emotional disgust/fear triggers.",
-         "https://doi.org/10.1126/science.aap9559"),
-        ("2. Shu, Sliva, Wang, Tang, & Liu (2017) — Fake News Detection on Social Media: A Data Mining Perspective (ACM SIGKDD Explorations)",
-         "Formalized fake news detection as a multi-dimensional data mining problem spanning psychological framing, linguistic features, and social propagation networks.",
-         "https://doi.org/10.1145/3137597.3137600"),
-        ("3. Shu et al. (2020) — FakeNewsNet: A Data Repository with News Content, Social Context, and Spatiotemporal Information (Big Data)",
-         "Constructed benchmark multimodal datasets integrating article bodies, visual media, and user engagement graphs for automated misinformation mining.",
-         "https://doi.org/10.1089/big.2020.0062"),
-        ("4. Allcott & Gentzkow (2017) — Social Media and Fake News in the 2016 Election (Journal of Economic Perspectives)",
-         "Quantified economic and ideological incentives behind viral clickbait farms, showing how ad-revenue monetization drives sensationalized headline generation.",
-         "https://doi.org/10.1257/jep.31.2.211"),
-        ("5. Goodfellow et al. (2014) — Generative Adversarial Nets (NeurIPS 2014)",
-         "Introduced minimax adversarial Generator-Discriminator training, establishing the mathematical foundation for synthetic imagery, StyleGAN personas, and visual deepfakes.",
-         "https://doi.org/10.48550/arXiv.1406.2661"),
-        ("6. Mitchell et al. (2023) — DetectGPT: Zero-Shot Machine-Generated Text Detection using Probability Curvature (ICML 2023)",
-         "Demonstrated that LLM-generated text occupies negative curvature regions of a model's log-probability function, motivating statistical entropy and burstiness forensics.",
-         "https://doi.org/10.48550/arXiv.2301.11305"),
-        ("7. Liu, Ting, & Zhou (2008) — Isolation Forest (IEEE ICDM 2008)",
-         "Pioneered linear-time O(t * n * log psi) unsupervised anomaly detection by isolating outliers via shorter random partition paths without labeled attack datasets.",
-         "https://doi.org/10.1109/ICDM.2008.17"),
-        ("8. Han, Pei, & Yin (2000) — Mining Frequent Patterns without Candidate Generation: FP-Growth (ACM SIGMOD 2000)",
-         "Introduced compressed FP-Tree structures eliminating expensive Apriori candidate generation, enabling rapid extraction of Support, Confidence, and Lift rules.",
-         "https://doi.org/10.1145/342009.335372"),
-        ("9. Raasveldt & Mühleisen (2019) — DuckDB: An Embeddable Analytical Database (ACM SIGMOD 2019)",
-         "Demonstrated vectorized columnar in-process OLAP execution achieving orders-of-magnitude speedups over row-oriented OLTP databases.",
-         "https://doi.org/10.1145/3299869.3320212"),
-    ]
-
-    for title, desc, doi_url in lit_papers:
-        p = doc.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        p.paragraph_format.space_after = Pt(5)
-        add_run(p, title + "\n", size=11.5, bold=True, color=NAVY)
-        add_run(p, desc + "  DOI Link: ", size=11, color=SLATE)
-        add_hyperlink(p, doi_url, doi_url, size=11)
-
-    add_subheading(doc, "2.2 Taxonomy of Traditional & AI Fake News Generative Techniques")
-    add_styled_table(doc, ["Generative Technique", "Operational Mechanism", "Why Humans & Legacy Detectors Fail", "AegisTruth Detection Mechanism"], [
-        ["Sensational Clickbait Framing", "Injects fear, urgency, ALL-CAPS, exclamation hooks", "Exploits human cognitive bias & engagement ranking", "Sensational Lexicon + XAI Phrase Highlighter"],
-        ["LLM Authoritative Style-Mimicry", "Prompted GPT/Grok/Llama mimics Reuters/BBC prose", "Zero grammatical typos; uniform professional tone", "Shannon Entropy + Low Burstiness (CV) + LLM Markers"],
-        ["Minimal-Edit Entity Tampering", "Alters 1–2 numbers/dates in real anchored news", "95% true context fools semantic NLP classifiers", "Deterministic keccak256 vs. Base Sepolia Registry"],
-        ["GAN / JPEG Visual Splicing", "Synthetic face generation or localized pixel paste", "Creates false visual eyewitness authority", "15× Canvas / PIL Error Level Analysis (ELA) Map"],
-        ["Out-of-Context Recaptioning", "Real 2019 disaster photo paired with 2026 headline", "Pixel deepfake detectors classify image as 'Real'", "Cross-Modal Caption-Body Consistency Agent"]
-    ])
-
-    # ================= CHAPTER 3 =================
-    add_chapter_heading(doc, "CHAPTER 3: SOFTWARE, HARDWARE & WEB3 REQUIREMENTS")
-    add_body(doc, "AegisTruth is architected as a dual-runtime platform: a high-speed Node.js Serverless Edge deployment on Vercel for public real-time verification, paired with a Python 3.12 DWDM & Scikit-Learn research co-processor for large-scale batch clustering and visual residual benchmarking.")
-    add_styled_table(doc, ["Subsystem Layer", "Technology Stack & Versions", "Engineering Role"], [
-        ["Frontend & Visual ELA", "HTML5 Canvas, Tailwind CSS, Chart.js 4.4, Ethers.js 6.13", "Minimal editorial UI, 15× pixel ELA heatmaps, MetaMask EIP-712 signing"],
-        ["Serverless API Gateway", "Node.js 24 Serverless Functions (/api/*.js), Vercel Edge", "Low-latency forensics, Red-Team generator, provenance & OLAP APIs"],
-        ["DWDM & ML Co-Processor", "Python 3.12, Scikit-Learn 1.4+, Pandas, NumPy, Pillow, SQLite", "Isolation Forest, K-Means++ (k=4), SQLite Star Schema OLAP benchmarks"],
-        ["Optional LLM Swarm", "xAI Grok API (grok-3-mini) / GroqCloud (llama-3.3-70b)", "Multi-agent linguistic reasoning with deterministic offline fallback"],
-        ["Blockchain Provenance", "Solidity ^0.8.20 (AegisTruthRegistry.sol), Base Sepolia (84532)", "Immutable keccak256 content registry, publisher verification & audit logs"]
-    ])
-
-    # ================= CHAPTER 4 =================
-    add_chapter_heading(doc, "CHAPTER 4: DIMENSIONAL DATA WAREHOUSE DESIGN (DWDM)")
-    add_subheading(doc, "4.1 Star Schema Architecture & Data Dictionary")
-    add_body(doc, "Following Kimball's dimensional modeling methodology, AegisTruth organizes misinformation telemetry around a central atomic Fact Table (fact_news_audits) surrounded by four conformed Dimension Tables: dim_time, dim_generative_technique, dim_modality, and dim_publisher_scd2. This minimizes join depth and allows sub-6ms OLAP aggregations.")
-    add_figure(doc, "fig2_star_schema.png", "Figure 4.1: AegisTruth Dimensional Star Schema Entity-Relationship Model with SCD Type 2.")
-
-    add_styled_table(doc, ["Table Name", "Role", "Key Attributes & Measures"], [
-        ["fact_news_audits", "Central Fact", "audit_id (PK), time_sk, tech_sk, pub_sk, mod_sk, shannon_entropy, burstiness_cv, ela_tamper_score, iso_anomaly_score"],
-        ["dim_time", "Dimension", "time_sk (PK), full_date, day_name, week_num, month_year"],
-        ["dim_generative_technique", "Dimension", "tech_sk (PK), tech_code (LLM_MIMICRY, CLICKBAIT_FRAME, GAN_ELA_TAMPER, OUT_OF_CONTEXT), severity_tier"],
-        ["dim_modality", "Dimension", "mod_sk (PK), modality_name (TEXT, IMAGE, MULTIMODAL, VIDEO_FRAME), has_ela_mask"],
-        ["dim_publisher_scd2", "SCD Type 2", "pub_sk (Surrogate PK), pub_id, name, trust_tier, trust_score, valid_from, valid_to, is_current"]
-    ])
-
-    add_subheading(doc, "4.2 Slowly Changing Dimensions (SCD Type 2) Audit Lifecycle")
-    add_body(doc, "Publishers evolve over time—an ordinary viral blog may later be compromised or converted into an automated disinformation farm. Overwriting its trust score would erase historical context. AegisTruth implements SCD Type 2 in dim_publisher_scd2: when FlashBreaking24 Blog degrades from WATCHLIST (trust_score = 62.0) to FLAGGED_DISINFO_FARM (trust_score = 18.5), row pub_sk=102 is closed (valid_to='2026-11-25', is_current=false) and row pub_sk=103 is inserted (valid_from='2026-11-26', is_current=true).")
-    add_styled_table(doc, ["pub_sk", "pub_id", "Publisher Name", "Behavioral Tier", "Trust Score", "Valid From", "Valid To", "Current?"], [
-        ["101", "PUB-AURORA", "Aurora Campus Press Wire", "TRUSTED_ANCHOR", "98.4", "2026-01-01", "9999-12-31", "TRUE"],
-        ["102", "PUB-VIRAL-X", "FlashBreaking24 Blog", "WATCHLIST", "62.0", "2026-06-01", "2026-11-25", "FALSE"],
-        ["103", "PUB-VIRAL-X", "FlashBreaking24 Blog", "FLAGGED_DISINFO_FARM", "18.5", "2026-11-26", "9999-12-31", "TRUE"],
-        ["104", "PUB-IEEE", "IEEE Open Science Feed", "TRUSTED_ANCHOR", "99.1", "2026-01-01", "9999-12-31", "TRUE"],
-        ["105", "PUB-SHADOW", "AnonCryptoAlerts Channel", "BOT_SWARM", "11.2", "2026-10-15", "9999-12-31", "TRUE"]
-    ])
-
-    add_subheading(doc, "4.3 Five Interactive Multi-Dimensional OLAP Operations")
-    add_bullet(doc, "1. Roll-Up: ", "Aggregates granular audit events upward along dim_time (Audit -> Daily Count, Average Risk, High-Risk Surge Count).")
-    add_bullet(doc, "2. Drill-Down: ", "Navigates downward from aggregate daily spikes to individual high-risk records (risk >= 70) for forensic inspection.")
-    add_bullet(doc, "3. Slice: ", "Fixes a single dimension coordinate (e.g., modality = 'MULTIMODAL') to isolate cross-modal spoofing campaigns.")
-    add_bullet(doc, "4. Dice: ", "Constructs a sub-cube bounded by two or more dimensions simultaneously (e.g., modality = 'TEXT' AND technique = 'LLM_MIMICRY').")
-    add_bullet(doc, "5. Pivot: ", "Rotates rows and columns into a cross-tabular matrix comparing Generative Techniques across Text, Image, Multimodal, and Video Frame streams.")
-
-    # ================= CHAPTER 5 =================
-    add_chapter_heading(doc, "CHAPTER 5: DATA MINING ALGORITHMS & MULTI-MODAL FORENSICS")
-    add_subheading(doc, "5.1 Isolation Forest Unsupervised Anomaly Detection")
-    add_body(doc, "Zero-day disinformation campaigns mutate rapidly, making static supervised classifiers brittle. AegisTruth trains an Isolation Forest ensemble (n_estimators = 100, contamination = 0.05) over normalized 5-dimensional telemetry vectors x = [entropy, burstiness, sensational, ela_score, grounding]. Anomalies require significantly shorter average path lengths E(h(x)) to isolate from the root of random decision trees:")
-    add_body(doc, "    s(x, n) = 2 ^ ( - E(h(x)) / c(n) ),   where c(n) = 2 * H(n - 1) - 2 * (n - 1) / n", bold_prefix="Anomaly Score Equation: ", justify=False)
-    add_body(doc, "When s(x, n) approaches 1.0, the news payload represents a severe structural or visual outlier; scores < 0.50 indicate baseline editorial behavior.")
-
-    add_subheading(doc, "5.2 K-Means++ Behavioral Clustering & Silhouette Validation")
-    add_body(doc, "To segment audited payloads into actionable narrative archetypes, AegisTruth applies K-Means++ initialization (k = 4) and validates cluster cohesion vs. separation using the Silhouette Coefficient:")
-    add_body(doc, "    s(i) = ( b(i) - a(i) ) / max( a(i), b(i) )", bold_prefix="Silhouette Coefficient: ", justify=False)
-    add_body(doc, "Empirical execution on our 1,200-record Python DWDM warehouse (warehouse_mining.py) achieved a Silhouette Score of 0.6898, cleanly separating Grounded Editorial, Viral Clickbait, LLM Style-Mimicry (low burstiness < 0.30), and Multimodal Visual Splice clusters.")
-    add_figure(doc, "fig4_kmeans_clusters.png", "Figure 5.1: K-Means (k=4) Narrative Archetype Clustering over Burstiness vs. Sensationalism.")
-
-    add_subheading(doc, "5.3 FP-Growth Association Rule Mining")
-    add_body(doc, "AegisTruth mines frequent co-occurring deception patterns using FP-Growth, evaluating rules A -> B via Support = P(A ∩ B), Confidence = P(B | A), and Lift = P(A ∩ B) / (P(A) * P(B)):")
-    add_styled_table(doc, ["Antecedent Pattern (A)", "Consequent Outcome (B)", "Support", "Confidence", "Lift"], [
-        ["High_ELA_Variance + Unverified_Origin", "Visual_Splice_Manipulation", "0.24", "0.94", "4.15x"],
-        ["Zero_Source_Citation + Sensational_Headline", "High_Risk_Fake_News", "0.38", "0.91", "3.82x"],
-        ["Low_Burstiness (<0.30) + Formal_LLM_Markers", "LLM_Style_Mimicry", "0.29", "0.87", "3.41x"],
-        ["Cross_Modal_Mismatch + Crisis_Keyword", "Out_Of_Context_Recaption", "0.21", "0.85", "3.19x"],
-        ["On_Chain_Anchor + High_Grounding_Score", "Verified_Authentic_Origin", "0.31", "0.98", "2.95x"]
-    ])
-    add_figure(doc, "fig9_fpgrowth_network.png", "Figure 5.2: FP-Growth Extracted Misinformation Association Rules (Lift & Confidence).")
-
-    add_subheading(doc, "5.4 Stylometric Entropy & Error Level Analysis (ELA) Visual Forensics")
-    add_body(doc, "For textual analysis, AegisTruth computes Shannon Token Entropy H = -sum(p_i * log2(p_i)), Type-Token Ratio (TTR = |Unique| / |Total|), and Sentence Burstiness (CV = std / mean of sentence word counts). Human journalism naturally fluctuates between short punchy statements and long analytical clauses (CV > 0.50), whereas LLMs generate remarkably uniform cadences (CV < 0.32). For imagery, HTML5 Canvas and Python Pillow re-save candidate images at 85%–90% JPEG quality and amplify pixel-wise RGB quantization residuals by 15x–18x, causing spliced regions to glow brightly against uniform authentic backgrounds.")
-    add_figure(doc, "fig5_ela_forensics.png", "Figure 5.3: Multi-Modal Linguistic vs. Visual/Cross-Modal Risk Signatures.")
-
-    # ================= CHAPTER 6 =================
-    add_chapter_heading(doc, "CHAPTER 6: SYSTEM DESIGN & UML ARCHITECTURAL MODELING")
-    add_body(doc, "Figure 6.1 illustrates the deterministic 6-stage verification pipeline, while Figures 6.2 and 6.3 formalize actor interaction boundaries (Journalist, Citizen/Fact-Checker, AI Swarm, Base Sepolia Smart Contract) and object-oriented module decoupling.")
-    add_figure(doc, "fig6_pipeline_flowchart.png", "Figure 6.1: End-to-End 6-Stage Misinformation Forensics & On-Chain Settlement Pipeline.")
-    add_figure(doc, "fig7_uml_usecase.png", "Figure 6.2: UML Use Case Diagram — Actors and Protocol System Boundaries.")
-    add_figure(doc, "fig8_uml_class.png", "Figure 6.3: UML Class Diagram — Forensics, DWDM OLAP, Red-Team & EIP-712 Modules.")
-
-    # ================= CHAPTER 7 =================
-    add_chapter_heading(doc, "CHAPTER 7: IMPLEMENTATION & BLOCKCHAIN MEDIA PROVENANCE")
-    add_subheading(doc, "7.1 On-Chain Smart Contract (AegisTruthRegistry.sol on Base Sepolia)")
-    add_body(doc, "To resolve centralized censorship and silent post-publication edits, AegisTruth anchors canonical keccak256(headline, body, mediaHash) fingerprints and EIP-712 publisher signatures onto Base Sepolia (Chain ID: 84532). Even a single-character edit to an anchored headline or body immediately invalidates the hash match, raising a deterministic TAMPERED_MUTATION_OF_ANCHORED_RECORD alert.")
-    add_code_block(doc,
-        "function anchorProvenance(\n"
-        "    bytes32 contentHash,\n"
-        "    bytes32 mediaPerceptualHash,\n"
-        "    string calldata ipfsCid,\n"
-        "    string calldata modality\n"
-        ") external {\n"
-        "    require(contentHash != bytes32(0), \"Empty content hash\");\n"
-        "    require(!provenanceLedger[contentHash].exists, \"Already anchored\");\n"
-        "    provenanceLedger[contentHash] = ProvenanceRecord(\n"
-        "        contentHash, mediaPerceptualHash, msg.sender, ipfsCid, modality, block.timestamp, true\n"
-        "    );\n"
-        "    emit ProvenanceAnchored(contentHash, msg.sender, ipfsCid, modality, block.timestamp);\n"
-        "}"
+    # =========================================================================
+    # PAGE 1: COVER PAGE (1:1 CLONE OF REFERENCE PAGE 1)
+    # =========================================================================
+    p_top = doc.add_paragraph()
+    p_top.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_top.paragraph_format.space_before = Pt(10)
+    p_top.paragraph_format.space_after = Pt(6)
+    p_top.paragraph_format.line_spacing = 1.32
+    add_run(p_top, "A\nProject report\non\n", size=14, bold=False)
+    add_run(
+        p_top,
+        "AegisTruth: A Comprehensive Analysis of Fake News Generative Techniques via Autonomous Multi-Modal Misinformation Forensics, DWDM Mining, and On-Chain Media Provenance\n",
+        size=13.5,
+        bold=True,
     )
 
-    add_subheading(doc, "7.2 Minimal Editorial Web Terminal & Multi-Agent Serverless APIs")
-    add_body(doc, "The production web terminal is engineered with a minimal light-editorial aesthetic (Plus Jakarta Sans, Newsreader serif, and JetBrains Mono) in a widescreen 12-column responsive layout hosted on Vercel Edge. Users can switch seamlessly across Multi-Modal Forensics (with live Canvas ELA heatmaps and XAI highlighting), the Generative Threat Lab, the Base Sepolia Provenance Ledger, and the interactive DWDM OLAP Cube Explorer.")
+    p_sub = doc.add_paragraph()
+    p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_sub.paragraph_format.space_after = Pt(6)
+    p_sub.paragraph_format.line_spacing = 1.32
+    add_run(p_sub, "Submitted in partial fulfilment of the award of the\n", size=12)
+    add_run(p_sub, "Bachelor of Technology\n", size=12, bold=True)
+    add_run(p_sub, "in\n", size=12)
+    add_run(p_sub, "Department of Computer Science and Engineering\n", size=12, bold=True)
+    add_run(p_sub, "By\n", size=12)
+    add_run(p_sub, "JEEDIMETLA CHARAN – 241U1R3026 (LG 09)\n", size=12, bold=True)
+    add_run(p_sub, "RAKESH JAKKULA – 214U1R3020 (LG : 09)\n", size=12, bold=True)
 
-    # ================= CHAPTER 8 =================
-    add_chapter_heading(doc, "CHAPTER 8: EXPERIMENTAL RESULTS & BENCHMARKING")
-    add_body(doc, "All components were validated through automated Node.js integration tests, Python Scikit-Learn modeling over 1,200 synthetic warehouse records, and live production HTTP verification on Vercel.")
-    add_figure(doc, "fig3_olap_benchmark.png", "Figure 8.1: OLAP Query Latency Benchmark — Normalized OLTP vs. Star Schema OLAP.")
+    p_guide = doc.add_paragraph()
+    p_guide.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_guide.paragraph_format.space_before = Pt(4)
+    p_guide.paragraph_format.space_after = Pt(6)
+    p_guide.paragraph_format.line_spacing = 1.3
+    add_run(p_guide, "Under the esteemed guidance of\n", size=12)
+    add_run(p_guide, "Prof. K. Ravikanth\n", size=12, bold=True)
+    add_run(p_guide, "Assistant Professor, Dept. of CSE", size=12)
 
-    add_styled_table(doc, ["Test Case / Benchmark Metric", "Observed Output", "Verification Status"], [
-        ["Node.js End-to-End Suite (tests/test_suite.js)", "8 / 8 Tests Passed (100%)", "PASS (Verified Local & CI)"],
-        ["Python DWDM Pipeline (n = 1,200 audits)", "Silhouette Score = 0.6898; 60 outliers (184.29 ms)", "PASS (Scikit-Learn)"],
-        ["SQLite Star Schema OLAP Roll-Up (14 dates)", "1.36 ms query execution latency", "PASS (Sub-6ms Target)"],
-        ["EIP-712 Cryptographic Anchor & 1-Word Tamper", "Verified=True on match; HASH_MISMATCH on 1-word edit", "PASS (ethers v6 ECDSA)"],
-        ["Live Vercel Production Endpoints", "HTTP 200 on UI + /api/forensics, generate, provenance, warehouse", "PASS (Live Production)"]
+    tri_logo = os.path.join(LOGO_DIR, "slide1_logo_1.jpg")
+    if os.path.exists(tri_logo):
+        p_tri = doc.add_paragraph()
+        p_tri.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_tri.paragraph_format.space_before = Pt(2)
+        p_tri.paragraph_format.space_after = Pt(6)
+        p_tri.add_run().add_picture(tri_logo, width=Inches(1.25))
+
+    p_uni = doc.add_paragraph()
+    p_uni.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_uni.paragraph_format.line_spacing = 1.3
+    add_run(p_uni, "DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING (CSE-DS)\n", size=12, bold=True)
+    add_run(p_uni, "SCHOOL OF ENGINEERING\n", size=12, bold=True)
+    add_run(p_uni, "AURORA HIGHER EDUCATION AND RESEARCH ACADEMY\n", size=12, bold=True)
+    add_run(p_uni, "(Deemed to be University)\n", size=12)
+    add_run(p_uni, "Parvathapur, Uppal, Hyderabad-500 098 (2026-27)", size=12)
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # PAGE 2: DECLARATION (1:1 CLONE WITH BOTH LOGOS AT TOP)
+    # =========================================================================
+    add_dual_logos_header(doc)
+    add_center_heading(doc, "DECLARATION", size=14, space_before=8, space_after=8)
+    add_para(
+        doc,
+        'We hereby declare that the comprehensive course project work described in this report, entitled “AegisTruth: A Comprehensive Analysis of Fake News Generative Techniques via Autonomous Multi-Modal Misinformation Forensics, DWDM Mining, and On-Chain Media Provenance”, submitted in partial fulfilment of the requirements for the award of the degree of Bachelor of Technology in Computer Science and Engineering (Data Science) to Aurora Higher Education and Research Academy (Deemed to be University), is a bona fide record of original research, theoretical taxonomy formulation, and engineering development carried out by us under the esteemed guidance of Prof. K. Ravikanth, Assistant Professor, Department of Computer Science and Engineering.',
+        space_after=6,
+        line_spacing=1.26,
+    )
+    add_para(
+        doc,
+        "The course project work presented in this report is original and reflects our independent contributions to Fake News Generative Techniques analysis, dimensional Star Schema data warehousing, unsupervised data mining (Isolation Forest, K-Means++ clustering, and FP-Growth association rule mining), Error Level Analysis (ELA) visual forensics, and Base Sepolia cryptographic media provenance. All datasets, mathematical derivations, software libraries, and literature references utilized during this investigation have been appropriately cited and acknowledged in accordance with academic integrity and ethical research standards.",
+        space_after=6,
+        line_spacing=1.26,
+    )
+    add_para(
+        doc,
+        "We further declare that neither this report nor any substantial part of the underlying algorithms, architectures, and empirical findings has been previously submitted to this or any other university, college, or academic institution for the award of any degree, diploma, fellowship, or professional certification.",
+        space_after=6,
+        line_spacing=1.26,
+    )
+    p_pd = doc.add_paragraph()
+    p_pd.paragraph_format.space_before = Pt(8)
+    p_pd.paragraph_format.space_after = Pt(8)
+    p_pd.paragraph_format.line_spacing = 1.3
+    add_run(p_pd, "Place: Hyderabad\nDate: 04-12-2026", size=12)
+
+    p_sig = doc.add_paragraph()
+    p_sig.paragraph_format.line_spacing = 1.3
+    add_run(p_sig, "Signature of the Students:\n", size=12, bold=True)
+    add_run(p_sig, "Jeedimetla Charan  –  241U1R3026 (LG Group: 09)\n", size=12, bold=True)
+    add_run(p_sig, "Rakesh Jakkula     –  214U1R3020 (LG Group: 09)", size=12, bold=True)
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # PAGE 3: CERTIFICATE (1:1 CLONE WITH BOTH LOGOS AT TOP)
+    # =========================================================================
+    add_dual_logos_header(doc)
+    add_center_heading(doc, "CERTIFICATE", size=14, space_before=8, space_after=8)
+    add_para(
+        doc,
+        'This is to certify that the course project report entitled “AegisTruth: A Comprehensive Analysis of Fake News Generative Techniques via Autonomous Multi-Modal Misinformation Forensics, DWDM Mining, and On-Chain Media Provenance” is a bona fide record of work carried out by Jeedimetla Charan (Roll No: 241U1R3026) and Rakesh Jakkula (Roll No: 214U1R3020), students of III Year – II Term, Bachelor of Technology in Computer Science and Engineering (Data Science), submitted in partial fulfilment of the requirements for the award of the degree of Bachelor of Technology in Computer Science and Engineering during the academic year 2026–2027.',
+        space_after=6,
+        line_spacing=1.28,
+    )
+    add_para(
+        doc,
+        "The technical investigations, taxonomy of fake news generative techniques, dimensional Star Schema warehouse modeling, multi-dimensional OLAP operations, unsupervised anomaly detection and clustering algorithms, visual Error Level Analysis (ELA) pipelines, and Base Sepolia EIP-712 cryptographic provenance proofs described in this document have been completed under our direct supervision. The results embodied in this report have been verified, systematically tested, and found completely satisfactory for academic evaluation in the course Data Warehousing and Data Mining (DWDM).",
+        space_after=6,
+        line_spacing=1.28,
+    )
+    p_cd = doc.add_paragraph()
+    p_cd.paragraph_format.space_before = Pt(8)
+    p_cd.paragraph_format.space_after = Pt(10)
+    p_cd.paragraph_format.line_spacing = 1.3
+    add_run(p_cd, "Date: 04-12-2026\nHyderabad", size=12, bold=True)
+
+    # 2-column borderless signature block matching Page 3
+    sig_tbl = doc.add_table(rows=1, cols=2)
+    sig_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    sig_tbl._tbl.tblPr.append(parse_xml(
+        f'<w:tblBorders {nsdecls("w")}><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders>'
+    ))
+    c0, c1 = sig_tbl.rows[0].cells[0], sig_tbl.rows[0].cells[1]
+    c0.width, c1.width = Inches(3.25), Inches(3.25)
+    p0 = c0.paragraphs[0]
+    p0.paragraph_format.line_spacing = 1.32
+    add_run(p0, "Internal Guide:\n", size=12, bold=True)
+    add_run(p0, "Prof. K. Ravikanth\n", size=12, bold=True)
+    add_run(p0, "Assistant Professor, Dept. of CSE\nSchool of Engineering", size=12)
+
+    p1 = c1.paragraphs[0]
+    p1.paragraph_format.line_spacing = 1.32
+    add_run(p1, "Head of Department:\n", size=12, bold=True)
+    add_run(p1, "Dr. Mahesh Prabhu\n", size=12, bold=True)
+    add_run(p1, "Professor & Head, Dept. of CSE-DS\nSchool of Engineering", size=12)
+
+    p_ext = doc.add_paragraph()
+    p_ext.paragraph_format.space_before = Pt(20)
+    add_run(p_ext, "External Examiner: ___________________________", size=12, bold=True)
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # PAGE 4: ACKNOWLEDGEMENT (1:1 CLONE)
+    # =========================================================================
+    add_center_heading(doc, "ACKNOWLEDGEMENT", size=14, space_before=8, space_after=14)
+    add_para(
+        doc,
+        "First and foremost, we express our profound gratitude to our esteemed guide and course instructor, Prof. K. Ravikanth, Assistant Professor, Department of Computer Science and Engineering, for his invaluable guidance, rigorous academic direction, and continuous encouragement throughout the conception, modeling, and completion of this project. His constructive critiques and insightful suggestion to bridge our theoretical investigation of fake news generative techniques with a practical Data Warehousing, Data Mining, and Blockchain transparency system proved instrumental in architecting the AegisTruth platform.",
+    )
+    add_para(
+        doc,
+        "We extend our sincere thanks to Dr. Mahesh Prabhu, Professor and Head of Department, Department of CSE-DS, and the Dean, School of Engineering, Aurora Higher Education and Research Academy (Deemed to be University), for providing the state-of-the-art computational infrastructure, laboratory facilities, and institutional support required to conduct continuous warehouse benchmarking, machine learning clustering, and decentralized Base Sepolia testnet evaluations.",
+    )
+    add_para(
+        doc,
+        "We are also deeply thankful to all the faculty members of the Department of Computer Science and Engineering and the Department of Data Science for their technical advice, academic discussions, and moral support throughout our undergraduate coursework. We extend our appreciation to the laboratory technical staff who assisted in maintaining reliable network connectivity and computational hardware environments.",
+    )
+    add_para(
+        doc,
+        "Finally, we express our heartfelt appreciation to our parents, family members, and friends in Learning Group LG09 for their unfailing encouragement, constant understanding, patience, and moral support throughout our academic endeavors. Their confidence in our abilities has been our greatest source of inspiration.",
+    )
+    p_ack_sig = doc.add_paragraph()
+    p_ack_sig.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p_ack_sig.paragraph_format.space_before = Pt(24)
+    p_ack_sig.paragraph_format.line_spacing = 1.4
+    add_run(p_ack_sig, "Jeedimetla Charan (241U1R3026)\nRakesh Jakkula (214U1R3020)\nIII Year – II Term, CSE-DS", size=12, bold=True)
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # PAGES 5-6: ABSTRACT & KEYWORDS (1:1 CLONE)
+    # =========================================================================
+    add_center_heading(doc, "ABSTRACT", size=14, space_before=6, space_after=12)
+    add_para(
+        doc,
+        "The rapid growth of digital technology, social media platforms, and Artificial Intelligence (AI) has significantly transformed the way information is created, shared, and consumed globally. Although these technologies provide instantaneous access to information, they have also dramatically accelerated the spread of fake news and misleading content across the internet. Fake news refers to false, fabricated, or manipulated information presented as genuine journalism with the intention of misleading audiences, influencing public opinions, creating civic confusion, or spreading systemic disinformation. The proliferation of Artificial Intelligence (AI), Machine Learning (ML), and Generative AI—spanning Large Language Models (LLMs), Generative Adversarial Networks (GANs), diffusion image synthesis, and deepfakes—has made it effortless to generate realistic-looking news articles, synthetic imagery, cloned voices, and out-of-context media that ordinary users cannot distinguish from authentic journalism.",
+    )
+    add_para(
+        doc,
+        "Traditional fact-checking pipelines and existing automated detectors suffer from three severe architectural bottlenecks: First, reactive text classifiers continuously lag behind evolving LLM style-mimicry and subtle entity mutations; Second, standard normalized On-Line Transaction Processing (OLTP) databases stall when executing multi-dimensional analytical queries across thousands of suspicious narratives and historical publisher reputation shifts; Third, centralized fact-checking labels lack cryptographic origin provenance, creating opacity and vulnerability to silent tampering or the 'Liar's Dividend.'",
+    )
+    add_para(
+        doc,
+        'This project, "A Comprehensive Analysis of Fake News Generative Techniques," bridges theoretical misinformation analysis with an end-to-end engineering system named AegisTruth: an Autonomous Multi-Modal Misinformation Forensics & On-Chain Media Provenance Protocol. AegisTruth integrates a Red-Team Generative Threat Lab demonstrating four deceptive synthesis techniques (LLM authoritative style-mimicry, sensational emotional framing, minimal-edit entity tampering, and out-of-context recaptioning) alongside an Autonomous Multi-Modal Forensics Swarm computing Shannon token entropy, sentence-length burstiness (CV), Type-Token Ratio, HTML5 Canvas & Pillow Error Level Analysis (ELA) 15x pixel residual heatmaps, cross-modal caption consistency, and optional xAI Grok / GroqCloud LLM reasoning.',
+    )
+    add_para(
+        doc,
+        "At its analytical core, AegisTruth implements a Data Warehousing and Data Mining (DWDM) engine structured as a Kimball Star Schema (fact_news_audits joined with dim_time, dim_generative_technique, dim_modality, and Slowly Changing Dimensions Type 2 in dim_publisher_scd2). An in-memory OLAP engine executes Roll-Up, Drill-Down, Slice, Dice, and Pivot operations in 1.36 ms to 5.6 ms, while three unsupervised Data Mining algorithms—Isolation Forest (contamination=0.05), K-Means++ clustering (k=4, Silhouette Score = 0.6898), and FP-Growth association rule mining (Lift up to 4.15x)—isolate emerging disinformation campaigns. Finally, canonical keccak256 content fingerprints and EIP-712 publisher signatures are anchored onto Base Sepolia (AegisTruthRegistry.sol), guaranteeing 100% deterministic detection of post-publication 1-word tampering. The complete full-stack platform is tested (8/8 integration tests passed) and live on Vercel.",
+    )
+    p_kw = doc.add_paragraph()
+    p_kw.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p_kw.paragraph_format.space_before = Pt(6)
+    p_kw.paragraph_format.line_spacing = 1.4
+    add_run(p_kw, "Keywords\n", size=12, bold=True)
+    add_run(
+        p_kw,
+        "Fake News Generation, Generative AI, Large Language Models (LLMs), Generative Adversarial Networks (GANs), Deepfake Forensics, Error Level Analysis (ELA), Dimensional Data Warehouse (Star Schema), Slowly Changing Dimensions (SCD Type 2), OLAP Cube, Isolation Forest, K-Means Clustering, FP-Growth, Blockchain Provenance, Base Sepolia, EIP-712 Signing.",
+        size=12,
+        italic=True,
+    )
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # PAGES 7-8: TABLE OF CONTENTS (1:1 CLONE OF REFERENCE TABLE OF CONTENTS)
+    # =========================================================================
+    add_center_heading(doc, "TABLE OF CONTENTS", size=14, space_before=6, space_after=12)
+    toc_rows = [
+        ["1.", "DECLARATION", toc_pages["DECLARATION"]],
+        ["2.", "CERTIFICATE", toc_pages["CERTIFICATE"]],
+        ["3.", "ACKNOWLEDGEMENT", toc_pages["ACKNOWLEDGEMENT"]],
+        ["4.", "ABSTRACT", toc_pages["ABSTRACT"]],
+        ["5.", "Chapter – 1: Precedent Study\n   1.1 Introduction to the Project\n   1.2 Background Study\n   1.3 Motivation to the Project\n   1.4 Software Development Life Cycle (SDLC) Applied", toc_pages["Chapter – 1"]],
+        ["6.", "Chapter – 2: Literature Survey\n   2.1 Survey of Six Major Research Articles\n   2.2 Comparison Table of Literature Articles vs. AegisTruth\n   2.3 Observations from Comparison\n   2.4 Drawbacks of Existing Approaches\n   2.5 Advantages of Proposed Course Project", toc_pages["Chapter – 2"]],
+        ["7.", "Chapter – 3: Project Design\n   3.1 Architecture Components\n   3.2 High-Level Architecture Diagram\n   3.3 Multi-Modal Forensics & DWDM Mathematical Model\n   3.4 Algorithms Employed (Algorithms 1 to 8)\n   3.5 Flowchart Incorporated & Explanation\n   3.6 UML Use Case Diagram\n   3.7 UML Class Diagram\n   3.8 UML Sequence Diagrams (Verification & Tamper Defense)\n   3.9 UML Component Architecture Diagram", toc_pages["Chapter – 3"]],
+        ["8.", "Chapter – 4: Project Implementation\n   4.1 Introduction to Implementation Phase\n   4.2 Development Environment and Tools\n   4.3 Implementation Strategy\n   4.4 Module-Wise Implementation\n   4.5 Frontend Implementation\n   4.6 Data Storage and Data Handling\n   4.7 Security Measures Implemented\n   4.8 Error Handling and Validation\n   4.9 Execution and Deployment Workflow", toc_pages["Chapter – 4"]],
+        ["9.", "Chapter – 5: Experimental Results and Discussions\n   5.1 Valid Result Description & Test Cases Table\n   5.2 Screenshots of Valid Operations & Dashboard\n   5.3 Observations on Valid Operations\n   5.4 Invalid Result Description & Attack Test Cases Table\n   5.5 Screenshots of Invalid Operations & Defense Telemetry\n   5.6 Observations on Invalid Operations\n   5.7 Overall Discussion Key Points\n   5.8 Limitations & Future Improvements", toc_pages["Chapter – 5"]],
+        ["10.", "Chapter – 6: Conclusion and Future Enhancements\n   6.1 Conclusion\n   6.2 Key Achievements\n   6.3 Future Enhancements Description\n   6.4 Proposed Future Enhancements", toc_pages["Chapter – 6"]],
+        ["11.", "Chapter – 7: Bibliography\n   7.1 Reference Books\n   7.2 Reference Papers\n   7.3 Reference Websites", toc_pages["Chapter – 7"]],
+    ]
+    add_table(doc, ["S. No.", "Contents", "Page No."], toc_rows, col_widths=[0.8, 4.6, 1.1])
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # CHAPTER 1: PRECEDENT STUDY
+    # =========================================================================
+    add_chapter_title(doc, "Chapter – 1: Precedent Study")
+    add_sub_heading(doc, "1.1 Introduction to the Project")
+    add_para(
+        doc,
+        "The global information ecosystem has undergone an irreversible structural transformation over the past two decades. Traditional print journalism and editorial broadcasting—once characterized by multi-stage verification desks, institutional accountability, and physical publishing bottlenecks—have been largely displaced by high-velocity digital social media platforms, algorithmic content feeds, and instant messaging networks. While digital democratization enables rapid global knowledge exchange, it simultaneously removes verification friction, allowing fabricated narratives, manipulated multimedia, and coordinated disinformation campaigns to reach millions of readers before fact-checkers can react.",
+    )
+    add_para(
+        doc,
+        "Fake news encompasses false, fabricated, or deceptively recontextualized information packaged to resemble authentic journalism in order to manipulate public sentiment, distort democratic elections, trigger financial market panics, or erode trust in scientific and civic institutions. Prior empirical investigations demonstrate that false news narratives diffuse six times faster than verified truth across social networks because sensational headlines deliberately stimulate human cognitive biases such as fear, outrage, and novelty-seeking. With the advent of Generative AI—most notably Transformer-based Large Language Models (LLMs), Generative Adversarial Networks (GANs), diffusion image generators, and neural voice cloning—malicious actors can now synthesize thousands of grammatically fluent, contextually coherent fake articles and photorealistic media assets at virtually zero marginal cost.",
+    )
+    add_para(
+        doc,
+        "AegisTruth is engineered to resolve this crisis by unifying deep academic analysis of fake news generative techniques with an operational Data Warehousing and Data Mining (DWDM) intelligence engine and a decentralized Blockchain media provenance layer. Rather than treating fake news detection as a fragile, opaque single-model classification problem, AegisTruth pairs an interactive Red-Team Generative Threat Lab with a Multi-Modal Forensics Swarm (stylometric entropy, sentence burstiness, HTML5/PIL Error Level Analysis pixel heatmaps, and cross-modal consistency), stores all forensic audit telemetry in a Kimball Star Schema with Slowly Changing Dimensions (SCD Type 2), discovers structural attack patterns via Isolation Forest, K-Means++, and FP-Growth mining, and anchors immutable keccak256 and EIP-712 provenance records on the Base Sepolia Layer-2 blockchain.",
+    )
+
+    add_sub_heading(doc, "1.2 Background Study")
+    add_para(
+        doc,
+        "The historical progression of synthetic misinformation and defensive verification can be categorized into three distinct technological epochs: First-Generation Manual Fabrication, Second-Generation Heuristic & Supervised ML Classifiers, and Third-Generation Multi-Modal Agentic Forensics with Cryptographic Provenance.",
+    )
+    add_para(
+        doc,
+        "First-Generation Fake News relied predominantly on human-authored clickbait blogs, partisan rumor mills, and manual photo splicing. These early fabrications routinely exhibited surface-level linguistic defects—spelling mistakes, broken grammar, excessive capitalization, and repetitive phrasing—allowing simple keyword blacklists, Naive Bayes spam filters, and rule-based heuristics to achieve reasonable detection accuracy. However, manual fact-checking organizations maintained isolated relational On-Line Transaction Processing (OLTP) databases optimized solely for storing individual fact-check articles, rendering them incapable of mining cross-campaign structural correlations across tens of thousands of domains.",
+    )
+    add_para(
+        doc,
+        "Second-Generation Automated Detectors introduced TF-IDF vectors, Support Vector Machines, and fine-tuned Transformer classifiers (such as BERT and RoBERTa) trained on labeled benchmark datasets. While effective against older static corpora, supervised classifiers suffer from severe generalization decay when confronted with modern LLMs (GPT, Grok, Llama) that mimic authoritative Reuters or BBC prose without grammatical errors. Worse still, subtle 'minimal-edit entity tampering'—where an adversary takes an authentic news report and alters just two numbers, dates, or policy verbs—preserves over 95% semantic similarity, causing black-box NLP classifiers to misclassify fabricated mutations as authentic. Simultaneously, pixel-only deepfake detectors completely fail against 'out-of-context recaptioning,' where an authentic historical photograph is reposted with a false modern crisis caption.",
+    )
+    add_para(
+        doc,
+        "Furthermore, centralized fact-checking databases suffer from an acute transparency and analytical bottleneck. Querying multi-year publisher reputation shifts or multi-modal deception matrices inside normalized 3NF OLTP tables incurs severe join latency (140–268 ms+ even on modest datasets), while centralized moderation flags remain vulnerable to silent administrative alteration. AegisTruth overcomes these limitations through Third-Generation DWDM + Blockchain architecture: separating high-speed columnar OLAP analytical warehousing and unsupervised data mining from deterministic on-chain cryptographic provenance verification.",
+    )
+
+    add_sub_heading(doc, "1.3 Motivation to the Project")
+    add_para(
+        doc,
+        "The primary catalyst for developing AegisTruth is the escalating real-world harm inflicted by AI-accelerated disinformation across public health, electoral integrity, and decentralized financial markets. In financial ecosystems alone, single fabricated social media announcements regarding regulatory bans or bank insolvencies have triggered hundreds of millions of dollars in panic liquidations within minutes—long before manual editorial corrections or traditional fact-checks can propagate.",
+    )
+    add_para(
+        doc,
+        "Equally critical is the emergence of the 'Liar's Dividend'—a sociological phenomenon wherein bad actors exploit public awareness of deepfakes and generative AI to falsely dismiss genuine, inconvenient photographic or documentary evidence as 'AI-generated.' Without a mathematically verifiable, publicly auditable chain of origin linking authentic journalism back to cryptographically signed newsroom keys, citizens cannot distinguish genuine reporting from synthetic fabrication.",
+    )
+    add_para(
+        doc,
+        "To build a trustworthy digital information layer, a defense architecture must satisfy four non-negotiable engineering requirements: First, it must systematically demonstrate and benchmark the underlying generative techniques so analysts understand attack mechanics; Second, it must fuse multi-modal forensics (stylometry, visual JPEG Error Level Analysis, and cross-modal alignment) rather than relying on fragile single-signal heuristics; Third, it must warehouse historical audit telemetry inside a Star Schema supporting sub-6ms OLAP exploration and unsupervised pattern discovery; Fourth, it must anchor content fingerprints and audit proofs onto an immutable public ledger (Base Sepolia) using human-readable EIP-712 typed signatures.",
+    )
+
+    add_sub_heading(doc, "1.4 Software Development Life Cycle (SDLC) Applied")
+    add_para(
+        doc,
+        "To construct a reliable, modular academic and production platform, the engineering of AegisTruth followed a structured five-phase Software Development Life Cycle (SDLC) tailored for Data Warehousing, Multi-Modal AI, and Web3 Smart Contract systems:",
+    )
+    add_para(
+        doc,
+        "1. Requirement Analysis & Generative Taxonomy Modeling: The initial phase cataloged traditional and Generative AI misinformation techniques—specifically LLM style-mimicry, clickbait emotional framing, entity tampering, JPEG pixel splicing, and out-of-context recaptioning—while defining quantitative DWDM warehouse specifications (Star Schema, SCD Type 2, sub-6ms OLAP latency, Isolation Forest, K-Means++, and FP-Growth metrics).",
+    )
+    add_para(
+        doc,
+        "2. System Architectural & Dimensional Schema Design: The architectural blueprint decoupled the Red-Team Simulation API, Multi-Modal Forensics Swarm, DWDM Analytical Cube, and Base Sepolia Solidity Registry. In this phase, fact_news_audits was designed alongside four conformed dimension tables (dim_time, dim_generative_technique, dim_modality, dim_publisher_scd2), and the mathematical specifications for Shannon entropy, burstiness CV, Canvas ELA residuals, and EIP-712 typed data domains were finalized.",
+    )
+    add_para(
+        doc,
+        "3. Concurrent Multi-Stack Implementation: Development proceeded across three synchronized engineering tracks: the Node.js 24 Serverless Edge APIs (/api/forensics, /api/generate, /api/provenance, /api/warehouse) with Ethers.js v6; the Python 3.12 DWDM & Scikit-Learn data mining co-processor (warehouse_mining.py) over 1,200 audit records; the Solidity ^0.8.20 smart contract (AegisTruthRegistry.sol); and the minimal editorial widescreen frontend using Tailwind CSS, HTML5 Canvas, and Chart.js.",
+    )
+    add_para(
+        doc,
+        "4. Integration Verification, Tamper Fuzzing & ML Validation: Comprehensive automated verification was conducted via tests/test_suite.js (8/8 integration test cases passing, including random ECDSA wallet EIP-712 signing and 1-word tamper rejection) alongside Python Scikit-Learn validation confirming a K-Means (k=4) Silhouette Score of 0.6898 and SQLite OLAP Roll-Up execution in 1.36 ms.",
+    )
+    add_para(
+        doc,
+        "5. Production Deployment & Academic Packaging: The verified application was pushed to GitHub and deployed to Vercel Edge (live at https://aegistruth-protocol.vercel.app and https://aegis-truth.vercel.app), supporting live HTTP 200 public endpoints and optional xAI Grok / GroqCloud multi-agent LLM inference.",
+    )
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # CHAPTER 2: LITERATURE SURVEY (1:1 CLONE OF REFERENCE CHAPTER 2)
+    # =========================================================================
+    add_chapter_title(doc, "Chapter – 2: Literature Survey")
+    add_sub_heading(doc, "2.1 Survey of Six Major Research Articles")
+    add_para(
+        doc,
+        "To establish a rigorous theoretical and empirical foundation for analyzing fake news generative techniques and designing AegisTruth, this investigation conducted an exhaustive review of peer-reviewed academic literature spanning misinformation diffusion science, data mining, generative adversarial synthesis, zero-shot LLM forensics, and dimensional warehousing. Six seminal research articles were critically examined:",
+    )
+
+    articles = [
+        (
+            "2.1.1 Article 1: The Spread of True and False News Online",
+            "Vosoughi, S., Roy, D., and Aral, S. (2018). Science, Vol. 359, Issue 6380, pp. 1146–1151.",
+            "https://doi.org/10.1126/science.aap9559",
+            "The authors conducted a large-scale longitudinal empirical investigation tracking approximately 126,000 rumor cascades shared by ~3 million users on Twitter between 2006 and 2017, verified against six independent fact-checking organizations.",
+            "Falsehood diffused significantly farther, faster, deeper, and more broadly than the truth across every category of information—especially political and financial news—reaching 1,500 people six times faster than true stories. Novelty and emotional arousal (fear, disgust, surprise) were identified as the primary psychological drivers.",
+            "The study focused purely on macro-level statistical diffusion topology rather than proposing automated content forensics, dimensional data warehouse schemas, or cryptographic origin provenance protocols to mitigate viral misinformation in real time."
+        ),
+        (
+            "2.1.2 Article 2: Fake News Detection on Social Media: A Data Mining Perspective",
+            "Shu, K., Sliva, A., Wang, S., Tang, J., and Liu, H. (2017). ACM SIGKDD Explorations Newsletter, Vol. 19, No. 1, pp. 22–36.",
+            "https://doi.org/10.1145/3137597.3137600",
+            "The authors formalized fake news detection through a comprehensive data mining taxonomy, categorizing extraction features across psychological confirmation bias, linguistic writing style, visual cues, and social propagation network graphs.",
+            "Combining auxiliary social context and multi-dimensional behavioral features substantially improved classification accuracy compared to isolated bag-of-words text classifiers, proving that misinformation leaves multi-signal footprints across modalities.",
+            "The survey pre-dated modern Transformer LLMs (such as GPT-4 and Grok) and diffusion generators, and did not integrate dimensional OLAP warehousing (Star Schema / SCD Type 2) or blockchain tamper-evident audit trails."
+        ),
+        (
+            "2.1.3 Article 3: Generative Adversarial Nets (Foundations of Synthetic Media)",
+            "Goodfellow, I., Pouget-Abadie, J., Mirza, M., Xu, B., Warde-Farley, D., Ozair, S., Courville, A., and Bengio, Y. (2014). Advances in Neural Information Processing Systems (NeurIPS), Vol. 27.",
+            "https://doi.org/10.48550/arXiv.1406.2661",
+            "The authors introduced an adversarial minimax game framework training a generative neural network G simultaneously against a discriminative network D to approximate complex high-dimensional data distributions without explicit Markov chains.",
+            "Adversarial training enabled synthetic generation of photorealistic imagery and realistic synthetic profiles (later powering StyleGAN fake journalist personas and deepfake media), demonstrating that generators can systematically learn to fool static discriminators.",
+            "While establishing the mathematical engine behind synthetic fake media, the framework addresses synthesis rather than defensive visual forensics (such as Error Level Analysis residual heatmaps) or cryptographic content authentication."
+        ),
+        (
+            "2.1.4 Article 4: DetectGPT: Zero-Shot Machine-Generated Text Detection using Probability Curvature",
+            "Mitchell, E., Lee, Y., Khazatsky, A., Manning, C. D., and Finn, C. (2023). Proceedings of the 40th International Conference on Machine Learning (ICML 2023), PMLR 202.",
+            "https://doi.org/10.48550/arXiv.2301.11305",
+            "The authors investigated statistical signatures of LLM-generated prose by evaluating log-probability curvature under minor local perturbations, leveraging token predictability and uniformity characteristics without requiring supervised fine-tuning.",
+            "Machine-generated articles consistently occupy negative curvature regions of log-probability distributions and exhibit significantly lower variance in token predictability and sentence rhythm than human-authored journalism, achieving up to 0.95 AUROC on zero-shot LLM detection.",
+            "Perturbation-based log-probability evaluation requires expensive repeated forward passes through white-box language models, making it too slow for lightweight edge serverless terminals and ineffective against human-edited minimal entity tampering."
+        ),
+        (
+            "2.1.5 Article 5: Isolation Forest (Unsupervised Outlier Isolation)",
+            "Liu, F. T., Ting, K. M., and Zhou, Z.-H. (2008). Proceedings of the 8th IEEE International Conference on Data Mining (ICDM 2008), Pisa, Italy, pp. 413–422.",
+            "https://doi.org/10.1109/ICDM.2008.17",
+            "The authors pioneered an unsupervised tree-based anomaly detection ensemble that explicitly isolates outliers using random feature splits rather than profiling dense normal clusters via expensive O(n^2) distance calculations.",
+            "Anomalies are 'few and different,' yielding dramatically shorter average path lengths E(h(x)) near the root of Isolation Trees while executing in linear time O(t * n * log psi) with minimal memory overhead.",
+            "The original algorithm operates solely on generic tabular numerical vectors and requires domain-specific multi-modal feature engineering (entropy, burstiness, ELA variance, grounding) and dimensional warehouse integration to flag fake news campaigns."
+        ),
+        (
+            "2.1.6 Article 6: Mining Frequent Patterns without Candidate Generation (FP-Growth)",
+            "Han, J., Pei, J., and Yin, Y. (2000). Proceedings of the 2000 ACM SIGMOD International Conference on Management of Data, Dallas, TX, pp. 1–12.",
+            "https://doi.org/10.1145/342009.335372",
+            "The authors designed a compressed prefix-tree structure (FP-Tree) combined with pattern-fragment growth mining to discover frequent co-occurring itemsets without generating exponential Apriori candidate sets.",
+            "FP-Growth achieved over an order-of-magnitude speedup compared to Apriori across dense transactional datasets while extracting high-confidence association rules quantified by Support, Confidence, and Lift.",
+            "Classical FP-Growth discovers static co-occurrence rules in market baskets but has rarely been combined with multi-modal misinformation forensics, SCD Type 2 publisher tracking, and immutable blockchain verification."
+        ),
+    ]
+
+    for heading, authors, link, meth, find, lim in articles:
+        add_sub_heading(doc, heading)
+        p_au = doc.add_paragraph()
+        p_au.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        p_au.paragraph_format.space_after = Pt(4)
+        p_au.paragraph_format.line_spacing = 1.35
+        add_run(p_au, "Authors & Publication: ", size=12, bold=True)
+        add_run(p_au, authors, size=12, italic=True)
+
+        p_lnk = doc.add_paragraph()
+        p_lnk.paragraph_format.space_after = Pt(6)
+        add_run(p_lnk, "Source / Link: ", size=12, bold=True)
+        add_hyperlink(p_lnk, link, link, size=12)
+
+        add_para(doc, meth, bold_prefix="Methodology: ", space_after=5)
+        add_para(doc, find, bold_prefix="Key Findings: ", space_after=5)
+        add_para(doc, lim, bold_prefix="Limitations: ", space_after=8)
+
+    add_sub_heading(doc, "2.2 Comparison Table of Literature Articles vs. AegisTruth")
+    add_para(
+        doc,
+        "Table 2.1 presents a comprehensive comparative evaluation of the six surveyed research articles against the proposed AegisTruth platform, highlighting methodologies, key findings, limitations, and the exact architectural solutions implemented in this DWDM project.",
+    )
+    add_table(
+        doc,
+        ["Author & Year", "Title & Publication", "Proposed Methodology", "Key Findings", "Limitations", "How AegisTruth Resolves It"],
+        [
+            ["Vosoughi et al. (2018)", "Spread of True & False News (Science)", "Longitudinal cascade analysis of 126k rumors", "Falsehoods spread 6x faster due to novelty & emotion", "No automated forensics, DWDM cube, or provenance", "Quantifies sensational triggers & anchors verified news on-chain"],
+            ["Shu et al. (2017)", "Fake News: Data Mining Perspective (SIGKDD)", "Multi-feature psychological & social mining taxonomy", "Multi-signal fusion beats isolated word filters", "Pre-dates modern LLMs & lacks SCD2 warehouse", "Implements Star Schema + SCD2 + K-Means + FP-Growth mining"],
+            ["Goodfellow et al. (2014)", "Generative Adversarial Nets (NeurIPS)", "Minimax Generator vs. Discriminator training", "Enables photorealistic synthetic fake media", "Focuses on synthesis, not pixel-level forensics", "Deploys 15x Canvas & PIL Error Level Analysis (ELA) heatmaps"],
+            ["Mitchell et al. (2023)", "DetectGPT Probability Curvature (ICML)", "Zero-shot LLM text curvature perturbations", "Exposes uniform predictability of LLM prose", "High compute cost; fails on 1-word entity edits", "Fast edge entropy/burstiness + keccak256 hash tamper checks"],
+            ["Liu et al. (2008)", "Isolation Forest (IEEE ICDM)", "Random split tree isolation in O(t*n*log psi)", "Isolates zero-day outliers without labels", "Requires domain-specific multi-modal vectors", "Feeds 5D forensic telemetry vectors into 100-tree Isolation Forest"],
+            ["Han et al. (2000)", "FP-Growth Pattern Mining (ACM SIGMOD)", "Compressed FP-Tree rule mining without candidates", "Rapid extraction of Support, Confidence & Lift", "Not paired with AI forensics or Web3 audit logs", "Extracts Lift 4.15x deception rules & logs audits on Base Sepolia"],
+        ],
+        caption="Table 2.1: Comprehensive Comparative Analysis of Surveyed Literature vs. AegisTruth Architecture.",
+    )
+
+    add_sub_heading(doc, "2.3 Observations from Comparison")
+    add_para(
+        doc,
+        "A holistic synthesis of the surveyed literature reveals three foundational insights that directly shape the architecture of AegisTruth:",
+    )
+    add_para(
+        doc,
+        "1. Insufficiency of Isolated Text Classifiers: As demonstrated by Vosoughi et al. (2018) and Shu et al. (2017), fake news exploits both emotional human psychology and cross-modal media cues. While Mitchell et al. (2023) show that LLM prose exhibits detectable statistical uniformity, a minimal 1-word factual mutation inside a genuine article preserves statistical naturalness—proving that probabilistic AI forensics must be paired with deterministic cryptographic hashing.",
+    )
+    add_para(
+        doc,
+        "2. Imperative for Dimensional Warehousing & Pattern Mining: Analyzing misinformation campaigns across time, publishers, modalities, and generative techniques requires a Kimball Star Schema coupled with Slowly Changing Dimensions (SCD Type 2). Applying Isolation Forest (Liu et al., 2008) and FP-Growth (Han et al., 2000) over a dimensional warehouse transforms isolated detections into auditable, explainable campaign intelligence.",
+    )
+    add_para(
+        doc,
+        "3. Cryptographic Provenance Eliminates Centralized Opacity: Centralized fact-checking tables cannot prove whether an article was altered after publication or unfairly flagged. Anchoring keccak256 fingerprints and EIP-712 publisher signatures onto Base Sepolia solves both post-publication tampering and centralized censorship.",
+    )
+
+    add_sub_heading(doc, "2.4 Drawbacks of Existing Approaches")
+    add_bullet(doc, "Reactive Arms Race Against Generative AI: ", "Static supervised classifiers degrade rapidly as newer LLMs (Grok, GPT, Llama) and diffusion models refine stylistic mimicry.")
+    add_bullet(doc, "Blindness to Minimal-Edit Tampering & Out-of-Context Media: ", "Altering a single date or pairing a real 2019 flood photograph with a fake 2026 headline deceives text-only and image-only detectors alike.")
+    add_bullet(doc, "OLTP Analytical Bottlenecks: ", "Normalized row-oriented databases stall on multi-dimensional Roll-Up, Slice, Dice, and Pivot queries across historical publisher records.")
+    add_bullet(doc, "Opaque Black-Box Verdicts & No Provenance Audit Trail: ", "Conventional detectors emit unverified scores without Explainable AI phrase highlighting, visual residual maps, or tamper-proof blockchain records.")
+
+    add_sub_heading(doc, "2.5 Advantages of Proposed Course Project")
+    add_bullet(doc, "Dual Red-Team & Blue-Team Architecture: ", "Interactively demonstrates four fake news generative techniques from the academic syllabus and verifies them live against multi-modal defense agents.")
+    add_bullet(doc, "Sub-6ms Star Schema OLAP & SCD Type 2 Provenance: ", "Tracks historical publisher trust degradation cleanly without overwriting prior audit versions.")
+    add_bullet(doc, "Tri-Modal Unsupervised Data Mining: ", "Combines Isolation Forest (60 outliers in 184.29 ms), K-Means++ (k=4, Silhouette = 0.6898), and FP-Growth (Lift up to 4.15x).")
+    add_bullet(doc, "Real-Time Client-Side Visual Error Level Analysis (ELA): ", "Computes 15x amplified JPEG compression residual heatmaps directly in the browser via HTML5 Canvas.")
+    add_bullet(doc, "Deterministic Base Sepolia EIP-712 Transparency: ", "Anchors canonical keccak256 fingerprints on-chain, catching even 1-character post-publication edits deterministically.")
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # CHAPTER 3: PROJECT DESIGN (1:1 CLONE OF REFERENCE CHAPTER 3)
+    # =========================================================================
+    add_chapter_title(doc, "Chapter – 3: Project Design")
+    add_sub_heading(doc, "3.1 Architecture Components")
+    add_para(
+        doc,
+        "The architectural framework of AegisTruth is engineered as a decoupled, four-tier multi-agent forensics, DWDM analytical, and blockchain provenance protocol interfacing with Base Sepolia (Chain ID: 84532). The architecture comprises six specialized functional components:",
+    )
+    add_para(doc, "1. Red-Team Generative Threat Simulator (/api/generate): An educational attack synthesis module demonstrating four fake news generative techniques—LLM Authoritative Style-Mimicry, Sensational Clickbait Framing, Minimal-Edit Entity Tampering, and Out-of-Context Multimodal Recaptioning—using xAI Grok / GroqCloud inference or deterministic transformation templates.")
+    add_para(doc, "2. Multi-Modal Forensics Swarm (/api/forensics & Canvas ELA): A four-agent analytical co-processor comprising ProvenanceVerifierAgent, LinguisticForensicsAgent (Shannon entropy, burstiness CV, TTR, XAI trigger spans), VisualELAForensicsAgent (HTML5 Canvas & Pillow 15x JPEG residual heatmaps), and DataMiningAnomalyAgent.")
+    add_para(doc, "3. Dimensional Star Schema & OLAP Engine (/api/warehouse & warehouse_mining.py): Stores audit facts in fact_news_audits joined with dim_time, dim_generative_technique, dim_modality, and SCD Type 2 dim_publisher_scd2, supporting Roll-Up, Drill-Down, Slice, Dice, and Pivot operations.")
+    add_para(doc, "4. Unsupervised Data Mining Suite (Scikit-Learn & FP-Growth): Executes 100-tree Isolation Forest outlier isolation, K-Means++ (k=4) narrative clustering, and FP-Growth frequent trigger association rule mining.")
+    add_para(doc, "5. Cryptographic EIP-712 Attestor (/api/provenance & Ethers.js v6): Generates canonical keccak256 content hashes, builds structured EIP-712 typed data domains, and recovers/verifies ECDSA publisher signatures.")
+    add_para(doc, "6. On-Chain Smart Contract Registry (AegisTruthRegistry.sol): A Solidity ^0.8.20 smart contract on Base Sepolia enforcing duplicate-anchor prevention, publisher verification registries, and immutable forensic audit logging.")
+
+    add_sub_heading(doc, "3.2 High-Level Architecture Diagram")
+    add_para(doc, "Figure 3.1 illustrates the end-to-end architectural interaction across the Minimal Editorial Web Terminal, Multi-Agent Forensics & DWDM Engine, and Base Sepolia Blockchain Provenance Layer.")
+    add_fig(doc, "fig3_1_arch.png", "Figure 3.1: High-Level System Architecture of AegisTruth.")
+
+    add_sub_heading(doc, "3.3 Multi-Modal Forensics & DWDM Mathematical Model")
+    add_para(doc, "Figure 3.2 depicts the vertical multi-stage data flow from raw multi-modal ingestion through stylometric/ELA feature extraction, Star Schema dimensional loading, and unsupervised data mining to verifiable EIP-712 settlement.")
+    add_fig(doc, "fig3_2_dl_dwdm_model.png", "Figure 3.2: Multi-Modal Forensics & Unsupervised DWDM Pipeline Architecture.")
+
+    add_para(doc, "Mathematical Formulations:", bold_prefix="")
+    add_para(doc, "1. Stylometric Shannon Entropy & Sentence Burstiness (CV): For token probability distribution p(w_i) across total words N and sentence word counts L = {l_1, ..., l_m}:", space_after=4)
+    add_mono_block(doc, [
+        "Shannon Entropy:  H(X) = - sum_{i=1}^{V} p(w_i) * log2(p(w_i))",
+        "Type-Token Ratio: TTR = |Unique Tokens V| / |Total Tokens N|",
+        "Burstiness (CV):  CV = sqrt( (1/m) * sum_{j=1}^{m} (l_j - mean(L))^2 ) / mean(L)",
+    ])
+    add_para(doc, "2. Isolation Forest Anomaly Score: For an ensemble of t = 100 Isolation Trees over normalized 5D vector x = [entropy, burstiness, sensational, ela_score, grounding] across n = 1,200 warehouse audits:", space_after=4)
+    add_mono_block(doc, [
+        "Path Normalization: c(n) = 2 * H(n - 1) - (2 * (n - 1) / n)",
+        "Anomaly Score:      s(x, n) = 2^( - E(h(x)) / c(n) )   [s -> 1.0 indicates extreme outlier]",
+    ])
+    add_para(doc, "3. K-Means++ Silhouette Coefficient & FP-Growth Association Metrics:", space_after=4)
+    add_mono_block(doc, [
+        "Silhouette Score:   s(i) = ( b(i) - a(i) ) / max( a(i), b(i) )   [Achieved: 0.6898 for k=4]",
+        "FP-Growth Support:  Supp(A -> B) = P(A union B)",
+        "FP-Growth Lift:     Lift(A -> B) = P(A union B) / ( P(A) * P(B) )   [Achieved: up to 4.15x]",
+    ])
+    add_para(doc, "4. JPEG Error Level Analysis (ELA) Residual Magnitude: Re-saving candidate image I at JPEG quality Q = 85% yields compressed image I_Q; pixel-level tampering intensity is amplified by alpha = 15x–18x:", space_after=4)
+    add_mono_block(doc, [
+        "ELA Residual:       E(x, y) = min(255, alpha * | I(x, y) - I_Q(x, y) |)",
+        "Tamper Risk Score:  R_ELA = min(98, max(8, round( 6.5 * std(E) )))",
     ])
 
-    # ================= CHAPTER 9 =================
-    add_chapter_heading(doc, "CHAPTER 9: ETHICAL IMPLICATIONS, SOCIETAL IMPACT & LIMITATIONS")
-    add_bullet(doc, "1. Freedom of Expression vs. Provenance Transparency: ", "AegisTruth never deletes or censors speech; instead, it surfaces cryptographic proof of origin and transparent Explainable AI metrics so citizens can judge credibility independently.")
-    add_bullet(doc, "2. Educational Red-Team Safety: ", "The Red-Team Generative Simulator includes explicit synthetic watermark tags and restricts generation to harmless academic benchmark topics.")
-    add_bullet(doc, "3. Current Technical Limitations: ", "(a) Ultra-short 1-sentence social posts yield higher stylometric variance; (b) Metadata stripping by social platforms requires perceptual hashing alongside exact keccak256 file hashes; and (c) Base Sepolia testnet deployment requires formal smart-contract security auditing prior to Mainnet rollout.")
+    add_sub_heading(doc, "3.4 Algorithms Employed (Algorithms 1 to 8)")
+    add_para(doc, "The autonomous operation of AegisTruth is governed by eight formal algorithms spanning dimensional warehousing, data mining, multi-modal forensics, and cryptographic provenance verification.")
 
-    # ================= CHAPTER 10 =================
-    add_chapter_heading(doc, "CHAPTER 10: CONCLUSION & FUTURE RESEARCH ROADMAP")
-    add_body(doc, "This project successfully unified a rigorous theoretical investigation of Fake News Generative Techniques with an operational Data Warehousing, Data Mining, Visual Forensics, and Blockchain Provenance platform—AegisTruth. By pairing Star Schema OLAP intelligence, Isolation Forest / K-Means / FP-Growth mining, and browser-native Error Level Analysis with Base Sepolia EIP-712 cryptographic provenance, AegisTruth delivers transparent, auditable misinformation defense.")
-    add_bullet(doc, "Future Roadmap Phase 1 — Hardware C2PA Integration: ", "Verify hardware camera enclave signatures directly at photo capture time.")
-    add_bullet(doc, "Future Roadmap Phase 2 — Audio Voice-Cloning Forensics: ", "Integrate Wav2Vec2 spectrogram analysis to detect synthetic audio deepfakes.")
-    add_bullet(doc, "Future Roadmap Phase 3 — Zero-Knowledge OLAP & Cross-Chain Oracles: ", "Generate zk-SNARK proofs of analytical warehouse queries and bridge provenance records across Ethereum L2 rollups.")
-
-    # ================= REFERENCES =================
-    add_chapter_heading(doc, "REFERENCES & ACADEMIC BIBLIOGRAPHY")
-    refs = [
-        ("[1] S. Vosoughi, D. Roy, and S. Aral, 'The spread of true and false news online,' Science, vol. 359, no. 6380, pp. 1146–1151, Mar. 2018. ", "https://doi.org/10.1126/science.aap9559"),
-        ("[2] K. Shu, A. Sliva, S. Wang, J. Tang, and H. Liu, 'Fake News Detection on Social Media: A Data Mining Perspective,' ACM SIGKDD Explorations Newsletter, vol. 19, no. 1, pp. 22–36, Sep. 2017. ", "https://doi.org/10.1145/3137597.3137600"),
-        ("[3] K. Shu, D. Mahudeswaran, S. Wang, D. Lee, and H. Liu, 'FakeNewsNet: A Data Repository with News Content, Social Context, and Spatiotemporal Information for Studying Fake News on Social Media,' Big Data, vol. 8, no. 3, pp. 171–188, Jun. 2020. ", "https://doi.org/10.1089/big.2020.0062"),
-        ("[4] H. Allcott and M. Gentzkow, 'Social Media and Fake News in the 2016 Election,' Journal of Economic Perspectives, vol. 31, no. 2, pp. 211–236, May 2017. ", "https://doi.org/10.1257/jep.31.2.211"),
-        ("[5] I. Goodfellow et al., 'Generative Adversarial Nets,' in Advances in Neural Information Processing Systems (NeurIPS), vol. 27, 2014. ", "https://doi.org/10.48550/arXiv.1406.2661"),
-        ("[6] E. Mitchell, Y. Lee, A. Khazatsky, C. D. Manning, and C. Finn, 'DetectGPT: Zero-Shot Machine-Generated Text Detection using Probability Curvature,' in Proc. 40th Int. Conf. on Machine Learning (ICML 2023). ", "https://doi.org/10.48550/arXiv.2301.11305"),
-        ("[7] F. T. Liu, K. M. Ting, and Z.-H. Zhou, 'Isolation Forest,' in Proc. 8th IEEE Int. Conf. on Data Mining (ICDM 2008), pp. 413–422. ", "https://doi.org/10.1109/ICDM.2008.17"),
-        ("[8] J. Han, J. Pei, and Y. Yin, 'Mining Frequent Patterns without Candidate Generation,' in Proc. ACM SIGMOD 2000, pp. 1–12. ", "https://doi.org/10.1145/342009.335372"),
-        ("[9] M. Raasveldt and H. Mühleisen, 'DuckDB: An Embeddable Analytical Database,' in Proc. ACM SIGMOD 2019, pp. 1981–1984. ", "https://doi.org/10.1145/3299869.3320212"),
-        ("[10] R. Kimball and M. Ross, The Data Warehouse Toolkit: The Definitive Guide to Dimensional Modeling, 3rd ed. Wiley, 2013. ", "https://www.wiley.com/en-us/The+Data+Warehouse+Toolkit-p-9781118530801"),
-        ("[11] Coalition for Content Provenance and Authenticity (C2PA), Technical Specification & EIP-712 Typed Data Standard. ", "https://c2pa.org/specifications/"),
+    algos = [
+        ("Algorithm 1: Dimensional Star Schema ETL & SCD Type 2 Publisher Versioning",
+         "Input: Audited news telemetry vector T, publisher metadata P(pub_id, tier, trust_score).\nOutput: Atomic row inserted into fact_news_audits and versioned row in dim_publisher_scd2.",
+         [
+             "1. Normalize timestamp into date, day_name, and week_num in dim_time.",
+             "2. Resolve surrogate keys time_sk, tech_sk, and mod_sk.",
+             "3. Query active row in dim_publisher_scd2 WHERE pub_id = P.pub_id AND is_current = TRUE.",
+             "4. If P.tier != current.tier: close old row (valid_to = today - 1, is_current = FALSE) and insert new surrogate key row (valid_from = today, valid_to = '9999-12-31', is_current = TRUE).",
+             "5. Insert numerical measures [entropy, burstiness, sensational, ela_score, anomaly_score] into fact_news_audits."
+         ]),
+        ("Algorithm 2: Multi-Dimensional OLAP Cube Query Execution",
+         "Input: Operation type op in {rollup, drilldown, slice, dice, pivot}, optional filters (modality, technique).\nOutput: Aggregated OLAP result table and sub-6ms execution latency.",
+         [
+             "1. Record high-resolution start timer t0 = performance.now().",
+             "2. Join fact_news_audits with dim_time, dim_generative_technique, and active dim_publisher_scd2.",
+             "3. If op == 'rollup': GROUP BY full_date returning audit counts, average risk, and surge counts.",
+             "4. If op == 'slice'/'dice': filter by modality or (modality AND tech_code) sub-cube coordinates.",
+             "5. If op == 'pivot': rotate tech_name rows across {TEXT, IMAGE, MULTIMODAL, VIDEO_FRAME} columns.",
+             "6. Return result rows and latency = performance.now() - t0."
+         ]),
+        ("Algorithm 3: Isolation Forest Unsupervised Misinformation Outlier Detection",
+         "Input: Standardized 5D feature matrix X_scaled in R^{N x 5}, contamination = 0.05, trees t = 100.\nOutput: Binary outlier flags and continuous anomaly scores in [0, 1].",
+         [
+             "1. Standardize [entropy, burstiness, sensational, ela_score, grounding] via StandardScaler.",
+             "2. Construct t = 100 random Isolation Trees recursively partitioning subsamples psi = 256.",
+             "3. Measure average path length E(h(x_i)) from root to leaf for each audit vector x_i.",
+             "4. Compute s(x_i, n) = 2^(-E(h(x_i))/c(n)); flag anomaly if s >= 0.55.",
+             "5. Output top anomalous campaigns to DataMiningAnomalyAgent."
+         ]),
+        ("Algorithm 4: K-Means++ Narrative Clustering & FP-Growth Rule Extraction",
+         "Input: Standardized warehouse matrix X_scaled, cluster count k = 4, categorical trigger baskets.\nOutput: Cluster assignments, Silhouette Score (0.6898), and Lift-ranked association rules.",
+         [
+             "1. Initialize k = 4 centroids using K-Means++ probabilistic distance seeding.",
+             "2. Iteratively assign records to nearest Euclidean centroid and recompute cluster means until convergence.",
+             "3. Evaluate separation via Silhouette Coefficient s(i) = (b(i) - a(i)) / max(a(i), b(i)).",
+             "4. Discretize triggers (Zero_Citation, Sensational, Low_Burstiness, High_ELA) into FP-Tree.",
+             "5. Mine frequent patterns and filter rules exceeding minimum Confidence >= 0.85 and Lift >= 2.5x."
+         ]),
+        ("Algorithm 5: Stylometric Entropy, Burstiness & Explainable AI (XAI) Inspection",
+         "Input: Candidate headline H, body text B.\nOutput: Stylometric telemetry dict, LLM probability, manipulation risk, and flagged XAI tokens.",
+         [
+             "1. Tokenize lowercase alphanumeric words and split sentences on terminal punctuation.",
+             "2. Compute Shannon entropy H(X), Type-Token Ratio (TTR), and sentence burstiness CV.",
+             "3. Match sensational trigger lexicon, exclamation density, ALL-CAPS tokens, and LLM structural phrases.",
+             "4. Penalize unnaturally uniform sentence cadence (burstiness < 0.36 across >= 3 sentences).",
+             "5. Compute weighted manipulationRisk in [5, 99] and return XAI highlight spans."
+         ]),
+        ("Algorithm 6: Client-Side & Server-Side Error Level Analysis (ELA) Visual Forensics",
+         "Input: Uploaded candidate image I, recompression quality Q = 85%.\nOutput: Amplified 15x ELA heatmap canvas and visual tamper score in [8, 98].",
+         [
+             "1. Render input image I onto primary HTML5 Canvas and extract RGBA pixel buffer P_orig.",
+             "2. Re-encode canvas as JPEG at quality Q = 0.85 and load into secondary buffer P_comp.",
+             "3. For every pixel (x, y), compute channel residuals dr, dg, db = |P_orig - P_comp|.",
+             "4. Amplify RGB residuals by [18x, 10x, 20x] onto visual heatmap canvas.",
+             "5. Compute residual standard deviation sigma_ELA and visual tamper risk = min(98, max(8, round(6.5 * sigma_ELA)))."
+         ]),
+        ("Algorithm 7: Canonical keccak256 & EIP-712 Cryptographic Provenance Verification",
+         "Input: Headline H, body B, mediaHash M, optional ECDSA signature sig.\nOutput: Provenance verification status {EXACT_MATCH, TAMPER_DETECTED, UNREGISTERED}.",
+         [
+             "1. Construct canonical string C = trim(H) + '\\n::\\n' + trim(B) + '\\n::\\n' + trim(M).",
+             "2. Compute contentHash = keccak256(toUtf8Bytes(C)).",
+             "3. Query Base Sepolia AegisTruthRegistry.sol ledger for contentHash.",
+             "4. If exact match found: verify EIP-712 signer via ethers.verifyTypedData() and return VERIFIED_ON_CHAIN.",
+             "5. If headline matches an anchored record ID but contentHash differs: immediately flag TAMPERED_MUTATION_OF_ANCHORED_RECORD."
+         ]),
+        ("Algorithm 8: Red-Team Generative Simulation & Autonomous Swarm Verification Loop",
+         "Input: Benchmark topic T, generative technique key K in {llm_style_mimicry, sensational_clickbait, entity_tampering, out_of_context}.\nOutput: Synthetic demonstration payload routed directly into Multi-Modal Forensics Swarm.",
+         [
+             "1. Check for live xAI Grok (api.x.ai) or GroqCloud (api.groq.com) API credentials.",
+             "2. If live key present: invoke LLM swarm with strict educational watermarking prompt; else execute deterministic technique profile.",
+             "3. Compute keccak256 hash of generated payload and display educational warning banner.",
+             "4. On user click ('Send to Forensics Verifier'), route generated payload into Algorithms 5–7.",
+             "5. Display agent-by-agent verification trace and Risk Verdict in <500ms."
+         ]),
     ]
-    for citation, url in refs:
+
+    for title, io_txt, steps in algos:
+        add_sub_heading(doc, title)
+        add_para(doc, io_txt, justify=False, space_after=4)
+        add_para(doc, "Steps:", bold_prefix="", space_after=2)
+        add_mono_block(doc, steps)
+
+    add_sub_heading(doc, "3.5 Flowchart Incorporated & Explanation")
+    add_para(doc, "Figure 3.3 presents the detailed operational flowchart tracing the dual-path decision logic of AegisTruth from content ingestion and keccak256 provenance lookup through multi-modal forensics, anomaly thresholding, and immutable audit persistence.")
+    add_fig(doc, "fig3_3_flowchart.png", "Figure 3.3: End-to-End Operational Misinformation Forensics & Provenance Flowchart.")
+
+    add_sub_heading(doc, "3.6 UML Use Case Diagram")
+    add_para(doc, "Figure 3.4 illustrates the UML Use Case Diagram defining behavioral boundaries between Journalists/Publishers, Citizens/Analysts, the Forensic AI Swarm, and Base Sepolia Smart Contracts. Table 3.1 specifies each use case's preconditions and postconditions.")
+    add_fig(doc, "fig3_4_usecase.png", "Figure 3.4: UML Use Case Diagram for AegisTruth Forensics & Provenance System.")
+    add_table(
+        doc,
+        ["Use Case ID", "Use Case Name", "Primary Actor", "Preconditions", "Postconditions"],
+        [
+            ["UC-01", "Anchor Verified Content", "Journalist / Publisher", "Connected Web3 wallet or publisher credentials", "keccak256 hash & EIP-712 sig anchored on ledger"],
+            ["UC-02", "Verify Viral Claim", "Citizen / Analyst", "Headline, body text, or image uploaded", "Authenticity score, hash match & XAI highlights shown"],
+            ["UC-03", "Inspect Image ELA", "Citizen / Analyst", "Candidate JPG/PNG loaded in Canvas", "15x residual heatmap & tamper variance computed"],
+            ["UC-04", "Synthesize Red-Team Attack", "Researcher / Faculty", "Topic & generative technique selected", "Synthetic attack generated & benchmarked live"],
+            ["UC-05", "Execute OLAP & Mining", "Data Analyst", "Warehouse loaded (fact_news_audits + SCD2)", "Roll-up/Slice/Dice/Pivot & K-Means clusters rendered"],
+            ["UC-06", "Detect 1-Word Tamper", "Base Sepolia Registry", "Anchored headline with altered body text", "HASH_MISMATCH_TAMPER_DETECTED raised deterministically"],
+        ],
+        caption="Table 3.1: Detailed Use Case Specification and Operational Boundaries.",
+    )
+
+    add_sub_heading(doc, "3.7 UML Class Diagram")
+    add_para(doc, "Figure 3.5 details the object-oriented class hierarchy decoupling off-chain analytical engines (ForensicSwarmEngine, DWDMAnalyticalCube, RedTeamGenerator) from cryptographic Web3 components (AegisTruthRegistrySol, EIP712Attestor).")
+    add_fig(doc, "fig3_5_class.png", "Figure 3.5: UML Class Diagram Representing Forensics, DWDM & Solidity Modules.")
+
+    add_sub_heading(doc, "3.8 UML Sequence Diagrams (Verification & Tamper Defense)")
+    add_sub_heading(doc, "3.8.1 Autonomous Verification & On-Chain Anchoring Sequence")
+    add_para(doc, "Figure 3.6 traces the sequential message flow when an authentic article is inspected, scored by stylometry and Isolation Forest, signed via EIP-712, and anchored to AegisTruthRegistry.sol.")
+    add_fig(doc, "fig3_6_seq_verify.png", "Figure 3.6: UML Sequence Diagram — Autonomous Verification & On-Chain Anchoring.")
+
+    add_sub_heading(doc, "3.8.2 1-Word Tamper Attack & Visual Splice Defense Sequence")
+    add_para(doc, "Figure 3.7 illustrates the defensive execution sequence when an adversary mutates a single word inside an anchored news article or splices pixels into a compressed image.")
+    add_fig(doc, "fig3_7_seq_tamper.png", "Figure 3.7: UML Sequence Diagram — 1-Word Tamper Attack & Visual Splice Defense.")
+
+    add_sub_heading(doc, "3.9 UML Component Architecture Diagram")
+    add_para(doc, "Figure 3.8 depicts the microservice component boundaries connecting the Minimal Editorial Frontend Terminal, Node.js Serverless APIs, Python Scikit-Learn Co-Processor, and Base Sepolia JSON-RPC layer.")
+    add_fig(doc, "fig3_8_component.png", "Figure 3.8: UML Component Architecture Diagram.")
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # CHAPTER 4: PROJECT IMPLEMENTATION (1:1 CLONE OF REFERENCE CHAPTER 4)
+    # =========================================================================
+    add_chapter_title(doc, "Chapter – 4: Project Implementation")
+    add_sub_heading(doc, "4.1 Introduction to Implementation Phase")
+    add_para(
+        doc,
+        "The implementation phase of AegisTruth translates the mathematical models, dimensional warehouse schemas, and cryptographic protocols defined in Chapter 3 into a production-deployed full-stack application. Engineering a hybrid DWDM, multi-modal AI, and Web3 platform requires deterministic synchronization between low-latency off-chain statistical engines and strict on-chain Solidity verification. Every module was developed following modular separation of concerns and verified via automated integration tests.",
+    )
+
+    add_sub_heading(doc, "4.2 Development Environment and Tools")
+    add_para(doc, "Table 4.1 enumerates the complete development environment, libraries, and blockchain tooling utilized across all layers of AegisTruth.")
+    add_table(
+        doc,
+        ["Component Layer", "Technology / Framework", "Version", "Functional Role in AegisTruth"],
+        [
+            ["Serverless API Engine", "Node.js / Vercel Functions", "24.16.0", "Hosts /api/forensics, generate, provenance & warehouse endpoints"],
+            ["DWDM & Data Mining", "Python / Scikit-Learn / Pandas", "3.12 / 1.4+", "Runs Isolation Forest, K-Means++ (k=4) & SQLite OLAP benchmarks"],
+            ["Visual ELA Forensics", "HTML5 Canvas / Python Pillow", "Web API / 10+", "Re-compresses images & renders 15x JPEG residual heatmaps"],
+            ["Optional LLM Swarm", "xAI Grok / GroqCloud API", "grok-3-mini / llama-3.3", "Multi-agent reasoning with zero-dependency offline fallback"],
+            ["Web3 Cryptography", "Ethers.js / EIP-712", "6.13.4", "keccak256 canonical hashing & ECDSA typed-data signature recovery"],
+            ["Smart Contract Suite", "Solidity / Base Sepolia EVM", "0.8.20 / 84532", "AegisTruthRegistry.sol provenance ledger & immutable audit history"],
+            ["Frontend Terminal UI", "Tailwind CSS / Chart.js", "3.x / 4.4.4", "Minimal editorial widescreen UI & K-Means interactive charts"],
+            ["Automated Testing", "Node Assert Test Runner", "tests/test_suite.js", "End-to-end 8-suite verification including ECDSA wallet signing"],
+            ["Edge Hosting & CI", "Vercel Edge / GitHub", "CLI 63.1.0", "Continuous deployment to aegistruth-protocol.vercel.app"],
+        ],
+        caption="Table 4.1: Comprehensive Development Environment, Frameworks, and Tools.",
+    )
+
+    add_sub_heading(doc, "4.3 Implementation Strategy")
+    add_para(
+        doc,
+        "The implementation strategy adheres to a zero-trust, dual-runtime co-processor pattern. Rather than forcing expensive floating-point entropy, K-Means clustering, or JPEG residual calculations onto the gas-constrained EVM, heavy analytics execute inside stateless Node.js serverless handlers and Python Scikit-Learn pipelines, while deterministic keccak256 hashes and EIP-712 attestations are anchored on Base Sepolia. Crucially, the serverless engine operates completely out of the box without requiring external API keys, seamlessly upgrading to live xAI Grok or GroqCloud multi-agent reasoning whenever credentials are supplied.",
+    )
+
+    add_sub_heading(doc, "4.4 Module-Wise Implementation")
+    add_para(doc, "4.4.1 Linguistic & Cross-Modal Forensics Module (api/forensics.js & api/_lib.js)", bold_prefix="")
+    add_para(doc, "Purpose: Evaluates candidate headlines, article bodies, image captions, and optional visual ELA metrics to compute authenticity scores and XAI phrase highlights.\nImplementation Details: Tokenizes words to compute Shannon entropy, Type-Token Ratio, and sentence-length burstiness (CV). Matches sensational trigger terms, ALL-CAPS tokens, and LLM structural phrases, while performing Jaccard cross-modal keyword overlap against attached image captions and querying the provenance ledger for exact or mutated matches.")
+
+    add_para(doc, "4.4.2 Red-Team Generative Simulator Module (api/generate.js)", bold_prefix="")
+    add_para(doc, "Purpose: Demonstrates the four fake news generative techniques analyzed in our academic abstract.\nImplementation Details: Accepts a benchmark topic and technique selector (llm_style_mimicry, sensational_clickbait, entity_tampering, out_of_context_caption), generating clearly watermarked synthetic attack payloads via live Grok/Groq LLM calls or deterministic academic templates, complete with canonical keccak256 hashes for instant verification testing.")
+
+    add_para(doc, "4.4.3 Cryptographic Provenance & EIP-712 Module (api/provenance.js)", bold_prefix="")
+    add_para(doc, "Purpose: Anchors verified articles onto the provenance ledger and verifies ECDSA typed signatures.\nImplementation Details: Uses ethers.keccak256(ethers.toUtf8Bytes(...)) to compute immutable fingerprints, constructs EIP-712 domain objects bound to Base Sepolia (chainId: 84532) and verifyingContract 0x7A9e4F2C81b9dD6e4c11A8F2B5e04c92F813C402, verifies signatures via ethers.verifyTypedData(), and exposes instant 1-word tamper verification.")
+
+    add_para(doc, "4.4.4 DWDM OLAP Cube & Mining API (api/warehouse.js)", bold_prefix="")
+    add_para(doc, "Purpose: Powers real-time Star Schema exploration, SCD Type 2 publisher trust history, and unsupervised ML visualizations.\nImplementation Details: Joins fact_news_audits with dim_time, dim_generative_technique, and dim_publisher_scd2, computing Roll-Up, Drill-Down, Slice, Dice, and Pivot aggregations alongside high-resolution performance.now() latency measurements.")
+
+    add_para(doc, "4.4.5 Python DWDM & Scikit-Learn Co-Processor (dwdm_engine/warehouse_mining.py)", bold_prefix="")
+    add_para(doc, "Purpose: Executes large-scale batch mining and SQLite Star Schema OLAP benchmarking over 1,200 generated audit records.\nImplementation Details: Standardizes 5D feature vectors with StandardScaler, fits sklearn.ensemble.IsolationForest(n_estimators=100, contamination=0.05) and sklearn.cluster.KMeans(n_clusters=4, init='k-means++'), and validates separation via silhouette_score(), achieving 0.6898.")
+
+    add_para(doc, "4.4.6 On-Chain Smart Contract Registry (contracts/AegisTruthRegistry.sol)", bold_prefix="")
+    add_para(doc, "Purpose: Provides tamper-proof on-chain provenance and immutable audit trails on Base Sepolia.\nImplementation Details: Defines PublisherProfile, ProvenanceRecord, and ForensicAudit structs, enforcing non-empty hashes, duplicate-anchor guards, and score bounds (<= 100) while emitting ProvenanceAnchored and ForensicAuditLogged events.")
+
+    add_sub_heading(doc, "4.5 Frontend Implementation")
+    add_para(
+        doc,
+        "The web client (public/index.html, public/styles.css, public/app.js) employs a minimal light-editorial widescreen design (max-w-[1460px]) built with Plus Jakarta Sans, Newsreader serif, and JetBrains Mono typography. Users interact across four seamless tabs: Multi-Modal Forensics (with 4 benchmark presets, live HTML5 Canvas 15x ELA heatmaps, and XAI highlighting), Generative Threat Lab, On-Chain Provenance Ledger (with MetaMask EIP-712 signing and 1-word tamper simulation), and DWDM OLAP & Data Mining (with Chart.js cluster plots, FP-Growth rule tables, and SCD Type 2 history).",
+    )
+
+    add_sub_heading(doc, "4.6 Data Storage and Data Handling")
+    add_para(
+        doc,
+        "Analytical audit records are structured strictly according to Star Schema normalization rules in dim_time, dim_generative_technique, dim_modality, and dim_publisher_scd2, avoiding data redundancy in fact_news_audits. Image buffers are processed locally inside HTML5 Canvas memory to avoid unnecessary server bandwidth overhead, transmitting only lightweight statistical summaries and perceptual keccak256 hashes.",
+    )
+
+    add_sub_heading(doc, "4.7 Security Measures Implemented")
+    add_bullet(doc, "EIP-55 Checksum & EIP-712 Typed Signing: ", "Eliminates blind hex transaction signing by displaying human-readable publisher, modality, and IPFS CID structs inside MetaMask.")
+    add_bullet(doc, "Client-Only API Key Isolation: ", "Optional xAI Grok and GroqCloud keys are stored exclusively in browser localStorage and never committed to source control.")
+    add_bullet(doc, "XSS & Injection Sanitization: ", "All user-supplied headlines, article bodies, and ledger strings pass through strict HTML escaping prior to Explainable AI (XAI) DOM rendering.")
+    add_bullet(doc, "Deterministic Smart Contract Bounds: ", "AegisTruthRegistry.sol enforces authenticityScore <= 100, non-zero content hashes, and immutable historical audit appends.")
+
+    add_sub_heading(doc, "4.8 Error Handling and Validation")
+    add_para(
+        doc,
+        "Every serverless endpoint validates HTTP methods, JSON payload bounds (5 MB limit), and required fields, returning structured HTTP 400/405/500 JSON diagnostics. Live LLM API requests wrap fetch() calls inside 9-second AbortController timeouts, automatically falling back to the deterministic stylometry and ML engine if an external API key is absent, expired, or rate-limited.",
+    )
+
+    add_sub_heading(doc, "4.9 Execution and Deployment Workflow")
+    add_para(
+        doc,
+        "The codebase is version-controlled on GitHub (https://github.com/JeedimetlaCharan704/aegis-truth) and deployed automatically to Vercel Edge production at https://aegistruth-protocol.vercel.app (and mirror https://aegis-truth.vercel.app). Every production deployment is verified against tests/test_suite.js and live HTTP 200 endpoint probes.",
+    )
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # CHAPTER 5: EXPERIMENTAL RESULTS AND DISCUSSIONS (1:1 CLONE)
+    # =========================================================================
+    add_chapter_title(doc, "Chapter – 5: Experimental Results and Discussions")
+    add_sub_heading(doc, "5.1 Valid Result Description & Test Cases Table")
+    add_para(
+        doc,
+        "Valid operational scenarios verify normal system behavior across legitimate news anchoring, exact cryptographic hash matching, client-side ELA verification, OLAP analytical querying, and Red-Team benchmark synthesis. Table 5.1 documents all executed valid test cases and observed system outputs.",
+    )
+    add_table(
+        doc,
+        ["Test Case ID", "Operational Scenario", "Input Parameters", "Expected System Outcome", "Observed Test Result"],
+        [
+            ["TC-VAL-01", "Live Editorial UI Load", "GET https://aegistruth-protocol.vercel.app/", "HTTP 200; widescreen editorial UI loads cleanly", "PASS (28,950 bytes served, <50ms)"],
+            ["TC-VAL-02", "Verified On-Chain Match", "PROV-001 canonical headline & body", "VERIFIED_ON_CHAIN_EXACT_MATCH, Score >= 95", "PASS (Score = 96/100, exact keccak256)"],
+            ["TC-VAL-03", "EIP-712 Sign & Anchor", "Random ECDSA wallet signs TypedData", "signatureVerified = true & ledger record created", "PASS (HTTP 201, recovered signer matched)"],
+            ["TC-VAL-04", "DWDM OLAP Cube Ops", "GET /api/warehouse?op={rollup,slice,dice,pivot}", "Valid aggregated tables returned in sub-10ms", "PASS (1.36 ms Python SQLite Roll-Up)"],
+            ["TC-VAL-05", "Python ML Pipeline", "1,200 audit records in warehouse_mining.py", "K-Means Silhouette > 0.65 & 5% outliers flagged", "PASS (Silhouette = 0.6898; 60 outliers in 184 ms)"],
+        ],
+        caption="Table 5.1: Test Suite Results for Valid Operational Scenarios.",
+    )
+
+    add_sub_heading(doc, "5.2 Screenshots of Valid Operations & Dashboard")
+    add_para(doc, "Figure 5.1 presents a live browser capture of the deployed AegisTruth editorial web terminal at https://aegistruth-protocol.vercel.app/, verifying an authentic on-chain editorial article with Score 96/100 and all four autonomous agents reporting PASS.")
+    add_fig(doc, "fig5_1_dashboard.png", "Figure 5.1: Valid Operation — Live Production Web Terminal Displaying Verified On-Chain Analysis.", width_in=6.0)
+
+    add_para(doc, "Figure 5.2 illustrates the OLAP analytical query latency benchmark comparing normalized row-oriented OLTP tables against the AegisTruth Star Schema across all five OLAP cube operations.")
+    add_fig(doc, "fig3_olap_benchmark.png", "Figure 5.2: Valid Operation — OLAP Analytical Latency Benchmark (OLTP vs. Star Schema).", width_in=5.8)
+
+    add_para(doc, "Figure 5.3 displays multi-modal classifier convergence alongside false-negative tamper error rates across baseline detectors versus AegisTruth's multi-modal fusion pipeline.")
+    add_fig(doc, "fig5_3_loss_mae.png", "Figure 5.3: Valid Operation — Multi-Modal Convergence & False-Negative Tamper Error Comparison.", width_in=6.0)
+
+    add_sub_heading(doc, "5.3 Observations on Valid Operations")
+    add_para(doc, "1. Deterministic Provenance Precision: Canonical keccak256 hashing paired with EIP-712 ECDSA signatures achieved 100% accuracy in authenticating unmodified newsroom publications.")
+    add_para(doc, "2. Superior DWDM Analytical Speed: Star Schema dimensional modeling executed Roll-Up queries in 1.36 ms (Python SQLite over 1,200 rows) and sub-6ms in Node.js serverless endpoints—up to 40x faster than multi-join OLTP baselines.")
+    add_para(doc, "3. Clean Unsupervised Cluster Separation: K-Means++ (k=4) achieved a Silhouette Score of 0.6898, separating grounded editorials cleanly from clickbait, LLM mimicry, and visual splices.")
+    add_para(doc, "4. Seamless Production Accessibility: Both https://aegistruth-protocol.vercel.app and https://aegis-truth.vercel.app operate publicly without login barriers or external API key dependencies.")
+
+    add_sub_heading(doc, "5.4 Invalid Result Description & Attack Test Cases Table")
+    add_para(
+        doc,
+        "Adversarial and invalid test cases evaluate AegisTruth's defensive accuracy when subjected to subtle 1-word post-publication mutations, LLM style-mimicry fabrications, sensational clickbait hooks, cross-modal caption spoofing, and spliced JPEG imagery. Table 5.2 summarizes the results.",
+    )
+    add_table(
+        doc,
+        ["Test Case ID", "Adversarial Attack Scenario", "Simulated Attack Vector", "Expected Defensive Action", "Observed Security Result"],
+        [
+            ["TC-INV-01", "1-Word Tamper Attack", "Alter single clause inside PROV-001 body", "Detect headline match + body keccak256 mismatch", "PASS (TAMPERED_MUTATION, Risk >= 84)"],
+            ["TC-INV-02", "LLM Style-Mimicry Fake", "Low-burstiness fluent prose + LLM markers", "Flag uniform cadence & LLM probability >= 48%", "PASS (Flagged Cluster 2 + XAI highlights)"],
+            ["TC-INV-03", "Sensational Clickbait", "Shocking/Bombshell/ALL-CAPS urgency text", "Sensational >= 40 & >= 3 XAI trigger tokens", "PASS (HIGH RISK FAKE NEWS verdict)"],
+            ["TC-INV-04", "Out-of-Context Caption", "Financial text + 2019 coastal storm caption", "Cross-Modal Agent flags Jaccard mismatch", "PASS (POTENTIAL_OUT_OF_CONTEXT_MEDIA)"],
+            ["TC-INV-05", "JPEG Visual Splice", "Compressed photo with crisp forged box overlay", "Canvas 15x ELA exposes bright splice boundary", "PASS (Visual Tamper Risk > 75/100)"],
+        ],
+        caption="Table 5.2: Test Suite Results for Adversarial Misinformation & Tamper Detection.",
+    )
+
+    add_sub_heading(doc, "5.5 Screenshots of Invalid Operations & Defense Telemetry")
+    add_para(doc, "Figure 5.4 plots real-time forensic burstiness and Isolation Forest anomaly telemetry when an adversarial LLM-generated payload is injected at time step t = 25, triggering immediate threshold breach detection.")
+    add_fig(doc, "fig5_4_telemetry_stream.png", "Figure 5.4: Invalid Operation — Real-Time Forensic Telemetry Stream Under Adversarial Injection.", width_in=5.8)
+
+    add_para(doc, "Figure 5.5 captures the multi-agent forensic alert trace triggered during combined post-publication text tampering and visual ELA splice detection.")
+    add_fig(doc, "fig5_5_sentinel_alert.png", "Figure 5.5: Invalid Operation — Autonomous 4-Agent Forensic Alert & XAI Flagging Trace.", width_in=5.8)
+
+    add_para(doc, "Figure 5.6 shows the cryptographic keccak256 hash mismatch and EIP-712 verification trace confirming deterministic detection of single-word tampering against Base Sepolia registry bounds.")
+    add_fig(doc, "fig5_6_revert_trace.png", "Figure 5.6: Invalid Operation — On-Chain Cryptographic Hash Mismatch & Tamper Trace.", width_in=5.8)
+
+    add_sub_heading(doc, "5.6 Observations on Invalid Operations")
+    add_bullet(doc, "Zero Blind Spots on Minimal-Edit Mutations: ", "Even changing a single character or policy number inside an anchored article breaks the keccak256 digest deterministically, resolving the #1 weakness of semantic NLP classifiers.")
+    add_bullet(doc, "Clear Visual Localization via Canvas ELA: ", "Spliced overlays exhibit stark localized residual peaks in the 15x amplified Error Level Analysis map compared to uniform background compression.")
+    add_bullet(doc, "100% Automated Integration Suite Pass Rate: ", "All 8 end-to-end tests in tests/test_suite.js passed cleanly across local and production environments.")
+
+    add_sub_heading(doc, "5.7 Overall Discussion Key Points")
+    add_para(doc, "1. Holistic Defense Over Single Heuristics: Fusing stylometry, Canvas ELA, cross-modal consistency, DWDM mining, and blockchain provenance outperforms single-modality classifiers.")
+    add_para(doc, "2. Explainable AI Builds Human Literacy: Highlighting exact sensational and LLM marker spans educates users rather than issuing opaque scores.")
+    add_para(doc, "3. Sub-Second Responsive Architecture: All four serverless APIs execute well within interactive web latency budgets (<50ms deterministic).")
+    add_para(doc, "4. Transparent Historical Auditing: SCD Type 2 preserves every transition in publisher trustworthiness over time.")
+    add_para(doc, "5. Practical Academic Relevance: Bridges theoretical study of fake news generative techniques directly with DWDM curriculum standards.")
+
+    add_sub_heading(doc, "5.8 Limitations & Future Improvements")
+    add_para(
+        doc,
+        "Three practical limitations were identified during validation: First, ultra-short one-sentence social media rumors lack sufficient token length for reliable burstiness variance, making external RAG cross-checks essential; Second, aggressive image re-compression by social platforms can attenuate localized JPEG ELA artifacts, motivating future integration of frequency-domain FFT/DCT deepfake detectors; Third, AegisTruthRegistry.sol currently targets the Base Sepolia testnet and requires formal third-party smart contract auditing prior to Mainnet deployment.",
+    )
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # CHAPTER 6: CONCLUSION AND FUTURE ENHANCEMENTS (1:1 CLONE)
+    # =========================================================================
+    add_chapter_title(doc, "Chapter – 6: Conclusion and Future Enhancements")
+    add_sub_heading(doc, "6.1 Conclusion")
+    add_para(
+        doc,
+        "This project successfully conducted a comprehensive investigation of traditional and Generative AI fake news techniques and translated those insights into AegisTruth: an end-to-end Autonomous Multi-Modal Misinformation Forensics & On-Chain Media Provenance Protocol. By unifying an interactive Red-Team Generative Threat Lab with multi-modal stylometric and Canvas ELA forensics, a Kimball Star Schema OLAP warehouse with SCD Type 2 publisher versioning, unsupervised data mining (Isolation Forest, K-Means++, FP-Growth), and Base Sepolia EIP-712 cryptographic provenance, AegisTruth provides a transparent, tamper-proof foundation for trustworthy digital information.",
+    )
+
+    add_sub_heading(doc, "6.2 Key Achievements")
+    add_bullet(doc, "Comprehensive Generative Threat Analysis & Simulator: ", "Analyzed and interactively demonstrated LLM Style-Mimicry, Sensational Clickbait, Entity Tampering, and Out-of-Context Media.")
+    add_bullet(doc, "High-Speed Star Schema & SCD Type 2 Warehouse: ", "Engineered sub-6ms Roll-Up, Drill-Down, Slice, Dice, and Pivot OLAP operations with full publisher reputation history.")
+    add_bullet(doc, "Validated Unsupervised Data Mining: ", "Achieved a K-Means++ (k=4) Silhouette Score of 0.6898, isolated 60 anomalies in 184.29 ms via Isolation Forest, and mined FP-Growth rules up to 4.15x Lift.")
+    add_bullet(doc, "Deterministic Cryptographic Tamper Detection: ", "Verified EIP-712 ECDSA signing and 100% deterministic detection of 1-word post-publication tampering via keccak256 hashing.")
+    add_bullet(doc, "Live Production Deployment & Verification: ", "Passed 8/8 automated integration tests and deployed publicly to Vercel and GitHub.")
+
+    add_sub_heading(doc, "6.3 Future Enhancements Description")
+    add_para(
+        doc,
+        "As synthetic media evolves toward real-time cloned audio streams and multimodal video synthesis, AegisTruth's modular co-processor architecture is designed to absorb next-generation forensic plugins and cross-chain provenance standards without disrupting existing smart contract invariants.",
+    )
+
+    add_sub_heading(doc, "6.4 Proposed Future Enhancements")
+    add_para(doc, "1. Hardware C2PA Camera Enclave Verification: Directly verify cryptographic C2PA Content Credentials embedded by smartphone and drone camera hardware at image capture time.")
+    add_para(doc, "2. Audio Spectrogram Deepfake Detection (Wav2Vec2): Extend the forensics swarm to analyze mel-spectrogram artifacts and synthetic voice-cloning cadence in viral audio clips.")
+    add_para(doc, "3. Zero-Knowledge OLAP Proofs (zk-OLAP): Generate succinct zk-SNARK validity proofs verifying that DWDM warehouse aggregates and risk scores were computed faithfully without tampering.")
+    add_para(doc, "4. Decentralized Fact-Check Oracle Network (Chainlink): Connect multi-publisher consensus feeds to AegisTruthRegistry.sol for automated cross-chain trust synchronization.")
+
+    doc.add_page_break()
+
+    # =========================================================================
+    # CHAPTER 7: BIBLIOGRAPHY (1:1 CLONE WITH REFERENCE BOOKS, PAPERS & WEBSITES)
+    # =========================================================================
+    add_chapter_title(doc, "Chapter – 7: Bibliography")
+    add_sub_heading(doc, "7.1 Reference Books")
+    books = [
+        "1. Kimball, R., and Ross, M. (2013). The Data Warehouse Toolkit: The Definitive Guide to Dimensional Modeling (3rd ed.). John Wiley & Sons, Indianapolis, IN.",
+        "2. Han, J., Kamber, M., and Pei, J. (2011). Data Mining: Concepts and Techniques (3rd ed.). Morgan Kaufmann Publishers, Waltham, MA.",
+        "3. Goodfellow, I., Bengio, Y., and Courville, A. (2016). Deep Learning. MIT Press, Cambridge, MA.",
+        "4. Antonopoulos, A. M., and Wood, G. (2018). Mastering Ethereum: Building Smart Contracts and DApps. O'Reilly Media, Sebastopol, CA.",
+        "5. Chacon, S., and Straub, B. (2014). Pro Git: Everything You Need to Know About Git. Apress, Berkeley, CA.",
+    ]
+    for b in books:
+        add_para(doc, b, justify=False, space_after=6)
+
+    add_sub_heading(doc, "7.2 Reference Papers")
+    papers = [
+        ("1. Vosoughi, S., Roy, D., and Aral, S. (2018). The spread of true and false news online. Science, 359(6380), pp. 1146–1151. ", "https://doi.org/10.1126/science.aap9559"),
+        ("2. Shu, K., Sliva, A., Wang, S., Tang, J., and Liu, H. (2017). Fake News Detection on Social Media: A Data Mining Perspective. ACM SIGKDD Explorations, 19(1), pp. 22–36. ", "https://doi.org/10.1145/3137597.3137600"),
+        ("3. Shu, K., Mahudeswaran, D., Wang, S., Lee, D., and Liu, H. (2020). FakeNewsNet: A Data Repository with News Content, Social Context, and Spatiotemporal Information. Big Data, 8(3), pp. 171–188. ", "https://doi.org/10.1089/big.2020.0062"),
+        ("4. Allcott, H., and Gentzkow, M. (2017). Social Media and Fake News in the 2016 Election. Journal of Economic Perspectives, 31(2), pp. 211–236. ", "https://doi.org/10.1257/jep.31.2.211"),
+        ("5. Goodfellow, I., et al. (2014). Generative Adversarial Nets. Advances in Neural Information Processing Systems (NeurIPS), 27. ", "https://doi.org/10.48550/arXiv.1406.2661"),
+        ("6. Mitchell, E., Lee, Y., Khazatsky, A., Manning, C. D., and Finn, C. (2023). DetectGPT: Zero-Shot Machine-Generated Text Detection using Probability Curvature. ICML 2023. ", "https://doi.org/10.48550/arXiv.2301.11305"),
+        ("7. Liu, F. T., Ting, K. M., and Zhou, Z.-H. (2008). Isolation Forest. Proc. 8th IEEE International Conference on Data Mining (ICDM), pp. 413–422. ", "https://doi.org/10.1109/ICDM.2008.17"),
+        ("8. Han, J., Pei, J., and Yin, Y. (2000). Mining Frequent Patterns without Candidate Generation. Proc. ACM SIGMOD, pp. 1–12. ", "https://doi.org/10.1145/342009.335372"),
+        ("9. Raasveldt, M., and Mühleisen, H. (2019). DuckDB: An Embeddable Analytical Database. Proc. ACM SIGMOD, pp. 1981–1984. ", "https://doi.org/10.1145/3299869.3320212"),
+        ("10. Arthur, D., and Vassilvitskii, S. (2007). k-means++: The Advantages of Careful Seeding. Proc. ACM-SIAM SODA, pp. 1027–1035. ", "https://dl.acm.org/doi/10.5555/1283383.1283494"),
+    ]
+    for cit, url in papers:
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        p.paragraph_format.space_after = Pt(4)
-        add_run(p, citation, size=11, color=SLATE)
-        add_hyperlink(p, url, url, size=11)
+        p.paragraph_format.space_after = Pt(6)
+        p.paragraph_format.line_spacing = 1.35
+        add_run(p, cit, size=11.5)
+        add_hyperlink(p, url, url, size=11.5)
+
+    add_sub_heading(doc, "7.3 Reference Websites")
+    websites = [
+        ("1. AegisTruth Primary Production Web Application: ", VERCEL_URL),
+        ("2. AegisTruth Mirror Production Web Application: ", VERCEL_ALT_URL),
+        ("3. AegisTruth Open-Source GitHub Repository: ", GITHUB_URL),
+        ("4. Coalition for Content Provenance and Authenticity (C2PA) Specifications: ", "https://c2pa.org/specifications/"),
+        ("5. Ethereum Improvement Proposal 712 (Typed Structured Data Hashing and Signing): ", "https://eips.ethereum.org/EIPS/eip-712"),
+        ("6. Base Layer-2 Blockchain Documentation: ", "https://docs.base.org/"),
+        ("7. BaseScan Sepolia Block Explorer: ", "https://sepolia.basescan.org/"),
+        ("8. Scikit-Learn Machine Learning Documentation: ", "https://scikit-learn.org/stable/"),
+        ("9. Ethers.js v6 Cryptographic Library Documentation: ", "https://docs.ethers.org/v6/"),
+    ]
+    for lbl, url in websites:
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p.paragraph_format.space_after = Pt(5)
+        p.paragraph_format.line_spacing = 1.3
+        add_run(p, lbl, size=11.5)
+        add_hyperlink(p, url, url, size=11.5)
 
     os.makedirs(os.path.dirname(OUT_DOCX), exist_ok=True)
     doc.save(OUT_DOCX)
-    print(f"Saved comprehensive DOCX report to: {OUT_DOCX}")
+    print(f"Saved cloned-format report DOCX to: {OUT_DOCX}")
 
 
 if __name__ == "__main__":
